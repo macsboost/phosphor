@@ -139,6 +139,27 @@ if(fps===30){
  }
  assert(finished);assert.equal(edge,3);assert(native>0)
 }
+if(fps===30){
+ let maxBytes=0,seen=0;
+ for(let id=11;id<=50;id++){
+  app.choose(id);
+  const variants=new Set();let lit=0,total=0;
+  for(let tick=0;tick<240;tick++){
+   global.where=['pack',profile,id,tick];const frame=app.scene(id,tick/24);
+   const result=app.compile(frame);assert(result.n<=8);decode(result.out);
+   maxBytes=Math.max(maxBytes,result.out.length);
+   assert.deepEqual(screen,result.cells);
+   const image=screen.map(c=>c>=246?mem[c]:app.romDots[c]).join('');
+   variants.add(image);if(image.includes('1'))lit++;
+   total+=result.out.length;
+   for(let i=0;i<40;i++)if(screen[i]>=246)assert.equal(mem[screen[i]],app.ram()[screen[i]-246]);
+   seen++
+  }
+  if(lit<210||variants.size<8)console.log('inspect',id,lit,variants.size);
+  assert(variants.size>=3);
+ }
+ console.log('Animation pack',profile,seen,'frames, max packet',maxBytes)
+}
 global.test=false;for(let j=0;j<200;j++){let pixels=Uint8Array.from({length:1400},()=>Math.random()>.5?1:0);let r=app.compile({pixels,cells:Array(40).fill(32)});decode(r.out);assert.deepEqual(screen,r.cells)}
 app.reset()
 }
@@ -168,5 +189,5 @@ assert.equal(app.brightness(new Date(2026,1,1,22)),2);assert.equal(app.brightnes
  const packets=[];app.setWriter({write:b=>packets.push([...b])});app.reset();
  $('dim').checked=false;await app.transmit([]);await app.transmit([]);$('light').value='2';await app.transmit([]);
  assert.deepEqual(packets,[[14,25,48,255,0],[25,48,255,6]]);
- console.log('PASS • 84,000 scene frames, 2,000 stress frames, 34,560 clock samples, traffic, playlist, brightness and cursor');
+ console.log('PASS • 19,200 animation frames, 84,000 scene frames, 2,000 stress frames, 34,560 clock samples, traffic, playlist, brightness and cursor');
 })()
