@@ -2,18 +2,25 @@
 <style>
 body{background:#101517;color:#e7edea;font:16px/1.5 system-ui;margin:7vh auto;width:min(92%,960px)}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{letter-spacing:-2px;font-size:36px;margin:0}small,output,b{font:13px monospace;letter-spacing:1px;color:#89eed7}canvas{width:100%;display:block;filter:drop-shadow(0 0 5px #00ffbe66)}article{background:#041414;border:9px solid #30383a;border-radius:16px;box-shadow:inset 0 4px 20px black,0 10px 30px #0005;padding:4% 3%;margin:22px 0}button,select,input{padding:11px;background:#20292c;color:inherit;border:1px solid #455155;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button,select{cursor:pointer}button.active,button:hover{color:#101517;background:#8df5d9}input[type=text]{width:100%;margin:8px 0 18px}p,label,details{color:#aebfc2;font-size:14px}details{border-top:1px solid #394348;margin-top:22px;padding-top:16px}summary{cursor:pointer;color:white}output{display:block;margin:16px 0}a{color:#8df5d9}
 body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-color:#77edd2;vertical-align:middle}details section{margin:14px 0;gap:16px}summary{font-weight:600}section.strip{margin-top:18px}#queue label{color:#ceeee7}button:disabled{opacity:.5}#modes button{font-size:14px;padding:9px 12px}#level{min-width:72px}#glass{transition:opacity .25s}
+body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:100vh}h1{line-height:1.18;margin-top:5px}h1 small,.badge{font:13px monospace;color:#b6c4c7}.badge{border:1px solid #3b5054;padding:8px 12px;border-radius:20px}.panel{background:#172226;border:1px solid #38494e;padding:18px;border-radius:16px;margin:24px 0}.panel>section:first-child{justify-content:space-between;text-transform:uppercase}#audioBadge{color:#ecca82}article{margin:14px 0 18px;border:3px solid #090e10;background:#021211;border-radius:9px;box-shadow:inset 0 5px 16px #0009}#categories{gap:6px;border-bottom:1px solid #344448;padding-bottom:9px;margin-bottom:15px}#categories button{background:none;border:0;color:#99aeb4;font-size:14px;padding:8px}#categories .selected{background:#293a3d;color:#95ffdf}#modes{gap:7px}.transport button,.actions button{font-size:14px;padding:8px 14px}#now{font-size:15px}#next{margin-left:auto}#stats{color:#95acae;line-height:1.6}#reel{border-color:#62ad9c;color:#8ffadd;background:#16342f}details{margin:14px 0}#queue{gap:10px 15px}summary{color:#c6d4d7}input:focus-visible,button:focus-visible{outline:2px solid #ecca82}#status{padding-bottom:24px}@media(max-width:600px){.badge{display:none}body{margin:18px auto;padding:0;width:94%}.panel{padding:10px}#categories{gap:1px}#categories button{padding:6px}.transport{gap:6px}#next{margin:0}#audioBadge{font-size:11px}}
 </style>
-<header><h1>Phosphor <small>1.7</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
-<article><canvas id="glass" width="1200" height="170"></canvas></article>
-<section id="modes"></section><p id="desc"></p>
-<label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
-<section><button id="pause">Pause</button><label><input id="cursor" type=checkbox> Show VFD cursor</label><label>Frame limit <select id="rate"><option>10</option><option>20</option><option selected>30</option><option>45</option><option>60</option></select></label></section>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.0</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
+<div class="panel">
+<section><small id="now"></small><small id="audioBadge"></small></section>
+<article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
+<section class="transport"><button id="back" aria-label="Previous scene">‹</button><button id="pause">Pause</button><button id="forward" aria-label="Next scene">›</button><label><input type="checkbox" id="auto"> Playlist</label><select id="duration" aria-label="Time per scene"><option value="8">8 sec</option><option value="15" selected>15 sec</option><option value="30">30 sec</option><option value="60">1 min</option></select><small id="next"></small></section>
+</div>
+<section id="categories"></section><section id="modes"></section><p id="desc"></p>
+<section class="actions"><button id="reel">Play this group</button><button id="allShows">All scenes</button><label><input type="checkbox" id="cuts" checked> Animated transitions</label></section>
 <output id="stats"></output>
+<details><summary>Playback &amp; marquee</summary>
+<label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
+<section><label><input id="cursor" type=checkbox> Show VFD cursor</label><label>Frame limit <select id="rate"><option>10</option><option>20</option><option selected>30</option><option>45</option><option>60</option></select></label></section>
+</details>
 <details open><summary>Serial output</summary>
 <p>Open the downloaded file in desktop Chrome or Edge. Use only a matching IEE 036X2 in native mode with the European font and 19200 8N1. Check the label and <a href="https://www.vfdworld.com/techdocs/IEE_03602-122_2x20_VFD.pdf#page=30">manual</a> first. Choose the display's COM port. No device identification or readback. Start at 10 fps with Dot test. Expect a diagonal from upper left plus two dots at the bottom right in every cell. If incorrect, disconnect. Custom patterns load into unused slots. Resync rebuilds the display once.</p>
-<section><select id="profile"><option value="">Select model suffix</option><option value="A">100 / 105 / 122 / 124 / 130 / 134</option><option value="B">106 / 116 / 120 / 121 / 151 / 160</option></select><button id="link">Connect</button><button id="sync">Resync</button></section></details><section class="strip"><label><input type="checkbox" id="auto"> Playlist</label><select id="duration" aria-label="Time per scene"><option value="8">8 sec</option><option value="15" selected>15 sec</option><option value="30">30 sec</option><option value="60">1 min</option></select><small id="next"></small></section>
-<details><summary>Playlist &amp; display</summary>
-<p>Choose scenes in rotation. Dot test stays manual. Click any scene to start its timer again.</p>
+<section><select id="profile"><option value="">Select model suffix</option><option value="A">100 / 105 / 122 / 124 / 130 / 134</option><option value="B">106 / 116 / 120 / 121 / 151 / 160</option></select><button id="link">Connect</button><button id="sync">Resync</button></section></details><details><summary>Playlist &amp; display</summary>
+<p>Play this group replaces this selection. All scenes selects everything except Dot test. Animated transitions play before selected Originals. Choose scenes in rotation. Dot test stays manual. Click any scene to start its timer again.</p>
 <section id="queue"></section>
 <section><label>Brightness <input type="range" min="1" max="8" id="light" value="8"></label><b id="level"></b><label><input type="checkbox" id="dim"> Night mode</label><label>From <input type="time" id="from" value="22:00"></label><label>Until <input type="time" id="until" value="07:00"></label><label>Night brightness <input type="range" min="1" max="8" id="night" value="2"></label></section>
 <p>Local PC time • 1 is dimmest, 8 is brightest. The hardware brightness limit still applies.</p>
@@ -40,14 +47,424 @@ function pack(s,map){let out=[0,0,0,0,0];map.forEach((n,i)=>{if(n&&s[n-1]=='1')o
 let mode=0,t=0,paused=false,ram=[],prev=[],writer,port,deadline=0,last=performance.now(),frames=0,bytes=0,start=last;
 const names=['Rally','Equalizer','Marquee','Wave','Dot test','Clock','Spectrum','Aquarium','Aircraft','Weather','News'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a pixel-by-pixel crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.','Local time • rolling hours and minutes with seconds at right.','20 bands • 45 Hz to 16 kHz • select an audio source below.','Two fish swim through rising bubbles.','Nearby traffic • enable the live feed below.','Local conditions and today’s forecast • set coordinates under Weather, news & scrolling.','Rolling headlines • choose your source under Weather, news & scrolling.'];
 let crawl=null;
-function choose(i){crawl=null;if(i===4)$('auto').checked=false;if(i===6){resetPeaks();$('sound').open=true}if(i===8)$('radar').open=true;mode=i;t=0;$('desc').textContent=notes[i];[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j))}
-names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>choose(i);$('modes').append(b)});choose(0)
-const order=[5,9,10,6,7,8,0,1,2,3],checks=new Map();
+// Scene catalogue. Numeric IDs 0–10 stay stable for saved playlists.
+const shows=[
+ ['Warp Drive','Stars accelerate out of the vanishing point.'],
+ ['Vector Cube','Perspective projection with hidden edges removed.'],
+ ['Double Helix','Two rotating strands with depth-dependent rungs.'],
+ ['Night Drive','Follow the lane markers into the mountains.'],
+ ['PHOS','Move the pointer to steer his eyes. Click the glass to wake him.'],
+ ['Turbo','Spinning compressor blades respond to bass.'],
+ ['Orbit','A revolving Earth with a satellite in an inclined orbit.'],
+ ['Liquid','Metaballs merge and split across the display.'],
+ ['Invasion','Four synchronized visitors share the same sprite.'],
+ ['Afterburner','Bass feeds a rising field of sparks.'],
+ ['Hyperspace','Concentric rings pass the camera.'],
+ ['Torus','A rotating surface with depth testing and stippled lighting.'],
+ ['Terrain','A low flight over a wireframe mountain range.'],
+ ['MACSBOOST','A rotating, bouncing wordmark with perspective.'],
+ ['Shades','The glasses drop. Wait for the grin.'],
+ ['Robot','An antenna scan and a voice-driven mouth.'],
+ ['Reef','A fish turns toward you and swims away.'],
+ ['Rocket','Ignition, launch, roll and ascent.'],
+ ['Skull','A turning skull with blinking eyes and a hinged jaw.'],
+ ['Visitor','A shy visitor peeks out from below the glass.'],
+ ['Dino','A little runner clears the obstacles.'],
+ ['Pulse','A double heartbeat sends out sparks.'],
+ ['Saucer','A tractor beam lifts the letters one by one.'],
+ ['Cat','A prowling cat curls up to sleep.'],
+ ['Plasma','Sine interference rendered with dot density.'],
+ ['Sound City','A perspective equalizer driven by the audio bands.'],
+ ['Digital Rain','Columns of falling symbols.'],
+ ['Radar','A rotating sweep with fading contacts.'],
+ ['Wormhole','Fly through a twisting polygon tunnel.'],
+ ['Chessboard','A rotating checkerboard projected onto the ground.'],
+ ['Scatter','MACSBOOST breaks into particles and reforms.'],
+ ['Scope','An audio-reactive vector oscilloscope.'],
+ ['Jet Banner','A jet tows the next headline.'],
+ ['Heat Theft','A saucer steals the temperature.'],
+ ['Clockwork','A tiny robot pushes the time into place.'],
+ ['Lunch Break','A dinosaur eats a headline.'],
+ ['Bass Ball','A ball bounces from bar to bar.'],
+ ['Storm Front','A bolt splits the weather report.'],
+ ['Burnout','A race car leaves a message in its wake.'],
+ ['World Report','The globe dissolves into the forecast.']
+];
+const categories=[
+ ['Originals',[0,1,2,3,4,5,6,7,8,9,10]],
+ ['Premiere',[11,12,13,14,15,16,17,18,19,20]],
+ ['3D',[11,12,13,14,16,17,21,22,23,24,36,39,40]],
+ ['Characters',[15,19,25,26,27,28,29,30,31,32,33,34]],
+ ['Effects',[18,20,35,36,37,38,39,40,41,42]],
+ ['Interludes',[43,44,45,46,47,48,49,50]]
+];
+for(const [name,note] of shows){names.push(name);notes.push(note)}
+let pointer={x:0,y:0,at:-1e6},activeAt=performance.now(),surprise=-1e6,category=1;
+const tau=2*Math.PI,{sin,cos,abs,min,max,floor,round,hypot}=Math;
+const clamp=(x,a=0,b=1)=>max(a,min(b,x)),frac=x=>x-floor(x),rand=i=>frac(sin(i*37.719+3.1)*43758.5453);
+function spin([x,y,z],a,b,c){
+ [y,z]=[y*cos(a)-z*sin(a),z*cos(a)+y*sin(a)];
+ [x,z]=[x*cos(b)+z*sin(b),z*cos(b)-x*sin(b)];
+ return [x*cos(c)-y*sin(c),x*sin(c)+y*cos(c),z]
+}
+function project([x,y,z],f=24,d=6,cx=49.5,cy=6.5){
+ const q=f/max(.15,z+d);return [cx+x*q,cy+y*q]
+}
+function soundLevels(t){
+ if(fft)fft.getByteFrequencyData(data);
+ const levels=Array.from({length:20},(_,i)=>{
+  if(!fft)return clamp(.37+.22*sin(t*4+i*.4)+.27*cos(t*8-i*.8));
+  let v=0;for(let j=edges[i];j<edges[i+1];j++)v=max(v,data[j]);
+  return clamp((v-42)/213*(+$('gain').value||1))
+ });
+ return levels
+}
+// Coarse equirectangular coastlines for a sphere only thirteen dots high.
+const continents=[
+ '....................................',
+ '...#####..####....##############....',
+ '..#######..##....###############....',
+ '....######......####..#########.....',
+ '.....###.............#########......',
+ '......##.......######.###.##........',
+ '.......##......#######.#...#........',
+ '........###.....#####......###......',
+ '........####.....###.........###....',
+ '.........##......###..#.....####....',
+ '.........##.......#..........##..#..',
+ '.........#......................#...',
+ '....................................',
+ '####################################'
+];
+const art={
+ jet:['   ##      ','    ###    ','#    ####  ','###########','#    ####  ','    ###    ','   ##      '],
+ car:['    ####   ','   #  # #  ',' ######### ','###########',' ##     ## '],
+ dino:['      ####','      # ##','      ####','#    ###  ','##  ######',' #######  ','  #####   ','   # #    '],
+ bot:['  #  ','#####','# # #','#####',' ### ','#   #'],
+ cat:['    #  #','    ####','#   # ##',' # #####',' ###### '],
+ rocket:['     ##     ','   ######   ',' ########## ','############',' ########## ','   ######   ','     ##     '],
+ saucer:['    ###    ','   #   #   ','  #######  ','###########',' # # # # # '],
+ invader:['  #   #  ','   # #   ','  #####  ',' ## # ## ','#########','# ##### #','# #   # #'],
+ fish:['    ##    ','#  #####  ','####### # ','##########','####### # ','#  #####  ','    ##    ']
+};
+function renderShow(id,t,pix,cells){
+ const energy=soundLevels(t),bass=(energy[0]+energy[1]+energy[2])/3,vol=energy.reduce((a,b)=>a+b,0)/20;
+ const now=performance.now(),age=(now-activeAt)/1000,beat=sin(t*7),cx=49.5,cy=6.5;
+ function p(x,y,v=1){x=round(x);y=round(y);if(x>=0&&x<100&&y>=0&&y<14)pix[y*100+x]=v}
+ function line(x,y,u,v,k=1){
+  const n=max(1,Math.ceil(max(abs(x-u),abs(y-v))));
+  for(let i=0;i<=n;i++)p(x+(u-x)*i/n,y+(v-y)*i/n,k)
+ }
+ function link(a,b){line(...a,...b)}
+ function oval(x,y,w,h,fill=false,k=1){
+  if(fill){for(let j=-floor(h);j<=h;j++){const dx=w*Math.sqrt(max(0,1-(j/max(.01,h))**2));line(x-dx,y+j,x+dx,y+j,k)}}
+  else for(let i=0;i<56;i++)p(x+w*cos(i*tau/56),y+h*sin(i*tau/56),k)
+ }
+ function sprite(name,x,y,flip=false){
+  art[name].forEach((s,j)=>{for(let i=0;i<s.length;i++)if(s[i]==='#')p(x+(flip?s.length-1-i:i),y+j)})
+ }
+ function text(col,row,str){
+  for(let i=0;i<str.length;i++)if(col+i>=0&&col+i<20)cells[row*20+col+i]=clamp(str.charCodeAt(i),32,126)
+ }
+ function sky(n=8){
+  for(let i=0;i<n;i++){let a=floor(rand(i)*20);if(a<8||a>=12)text(a,i%2,sin(i+t*2)>.8?'+':'.')}
+ }
+ function orbit(x,y,r){
+  // Sample a spherical surface, rotating longitude past a fixed light.
+  for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){
+   const u=i/r,v=j/r;if(u*u+v*v>1)continue;
+   const z=Math.sqrt(1-u*u-v*v),lon=Math.atan2(u,z)+t,lat=Math.asin(v);
+   const land=continents[min(13,floor((lat/Math.PI+.5)*14))][floor(frac(lon/tau+.5)*36)]==='#';
+   if(z<.48||abs(v)>.86||(land&&u<.72)||abs(sin(3*lon))<.15||abs(v)<.04)p(x+i,y+j)
+  }
+  oval(x,y,r,r);
+  const a=2.1*t;
+  if(sin(a)<0||abs(9*cos(a))>r){const X=x+9*cos(a),Y=y+3*sin(a)+3*cos(a);line(X-1,Y,X+1,Y);p(X,Y-1)}
+ }
+ function saucer(x,y,h){
+  sprite('saucer',x-5,y);
+  if(h>0){line(x-1,y+5,x-4,y+5+h);line(x+1,y+5,x+4,y+5+h);p(x,y+5+frac(-t*2)*h)}
+ }
+ function runner(x,y){
+  sprite('dino',x,y);let k=beat>0?1:-1;line(x+3,y+7,x+3-k,y+8);line(x+5,y+7,x+5+k,y+8)
+ }
+ function bars(){
+  for(let i=0;i<20;i++){
+   const h=round(energy[i]*9);
+   for(let y=14-h;y<14;y++)line(i*5,y,i*5+4,y)
+  }
+ }
+ const weather=feeds[9],news=feeds[10],headline=news.items?.[news.index%news.items.length]||clean($('msg').value)||'PHOS ON AIR';
+ const wx=weather.items?.[0]||'WEATHER',temp=weather.badge||'TEMP';
+ if(id===11){
+  for(let i=0;i<64;i++){
+   const a=i*2.399,z=1-frac(t*.48+rand(i)),r=1/(z+.05)-.94;
+   const x=50+cos(a)*8*r,y=6.5+sin(a)*1.25*r;
+   if(x>=0&&x<100&&y>=0&&y<14)line(x,y,x-cos(a)*r*.55,y-sin(a)*r*.18)
+  }
+ }else if(id===12){
+  sky();const rot=v=>spin(v,t*.71,t*1.07,t*.31);
+  for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
+   const normal=[0,0,0];normal[axis]=sign;
+   if(rot(normal)[2]>=-1/6)continue;
+   const face=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
+    const v=normal.slice();v[(axis+1)%3]=a;v[(axis+2)%3]=b;return project(rot(v),22)
+   });face.forEach((v,i)=>link(v,face[(i+1)%4]))
+  }
+ }else if(id===13){
+  for(let x=0;x<100;x++){
+   const a=tau*(x%20)/20-t*3,y=5*sin(a),z=cos(a);
+   if(x%4===0)line(x,cy-y,x,cy+y);
+   p(x,cy+y/(1+z*.26));p(x,cy-y/(1-z*.26));p(x,cy+(z>0?-y:y)+1)
+  }
+ }else if(id===14){
+  text(0,0,'_/\\_/\\_');text(13,0,'_/\\_/\\_');
+  text(0,1,'____');text(16,1,'____');
+  const turn=round(2*sin(t*.8));
+  for(let j=0;j<7;j++){
+   const x=49+round(turn*(6-j)/6);
+   for(let side of [-1,1]){
+    const w=1+j*2;
+    line(x+side*w,j+7,x+side*(w+1),j+7);
+    if(j>=4)p(x+side*(w+3),j+7)
+   }
+   if(frac(3/(j+1)+t*1.7)<.48)p(x,j+7)
+  }
+  oval(50+turn,4,2,2);line(44,6,55,6);
+  for(let i=0;i<2;i++){
+   const z=frac(t*.66+i*.48),x=round(5+z*3);
+   text(9-x,1,'|');text(10+x,1,'|')
+  }
+ }else if(id===15){
+  const recently=now-pointer.at<3000,sleep=age>45,alarm=now-surprise<650,unhappy=weather.error||news.error||failure;
+  if(fft&&Math.max(...energy)>.88&&now-surprise>2000)surprise=now;
+  const ball=t%14>9,watch=t%14>5&&!ball&&!recently,look=watch?1-frac(t-5)*2:recently?pointer.x:ball?sin(t*3):sin(t*1.36);
+  const dy=recently?pointer.y:ball?cos(t*5):sin(t*.91);
+  const bounce=sleep?0:fft?round(2*vol*sin(t*8)):0;
+  for(let s of [-1,1]){
+   const x=round(cx+s*5),y=5+bounce;
+   if(sleep||(!alarm&&t%3.7<.14&&t>.05)){line(x-3,y,x+3,y);continue}
+   oval(x,y,3,alarm?4:3,true);oval(x+round(look*1.7),y+round(dy),1,alarm?1:1.5,true,0)
+  }
+  if(sleep){text(13,0,'zZ');text(15,1,'z');line(48,11,51,11)}
+  else if(alarm)oval(50,11,1,1);
+  else{const sad=unhappy||/RAIN|STORM|SNOW/.test(weather.items?.[0]);for(let i=-3;i<=3;i++)p(50+i,11+(sad?1:-1)*abs(i)*.47);
+   if(ball&&!recently){p(50+35*look,6+5*dy);line(12,6+4*dy,12,8+4*dy);line(87,6+4*dy,87,8+4*dy)}
+   if(watch){let label=clean($('msg').value);text(14,1,label.slice(floor((t%14-5)*4),floor((t%14-5)*4)+6))}
+   if(unhappy)text(1,0,'OFFLINE');else if(weather.items)text(1,0,temp);
+   if(fft)for(let s of [-1,1]){const x=50+s*14;line(x,9,x+s*3,8+3*beat)}
+  }
+ }else if(id===16){
+  const a=3*t+.6*sin(6*t)+bass*.8;oval(50,6,6,6);oval(50,6,1,1,true);
+  for(let i=0;i<6;i++)for(let r=2;r<6;r+=.35){const b=a+i*tau/6+r*.24;p(50+r*cos(b),6+r*sin(b))}
+  text(0,0,'BOOST');text(15,1,String(round(1000+8500*bass)).padStart(4));text(16,0,'RPM')
+ }else if(id===17){sky();orbit(50,6,6)}
+ else if(id===18){
+  for(let x=0;x<100;x++)for(let y=0;y<14;y++){
+   const u=x%20;let f=0;
+   for(let i=0;i<3;i++){let dx=abs(u-9.5-6*sin(t*(i+1)*.63+i));dx=min(dx,20-dx);f+=7/(1+dx*dx+(y-6-4*cos(t*1.3+i*2))**2)}
+   if(f>1)p(x,y)
+  }
+ }else if(id===19){
+  for(let i=0;i<4;i++){
+   const x=25*i+5+round(4*sin(2*t)),y=3+round(2*cos(4*t));
+   sprite('invader',x,y);for(let s of [-1,1])line(x+4+s*2,y+6,x+4+s*3,y+(beat>0?7:5))
+  }
+ }else if(id===20||id===35){
+  for(let x=0;x<100;x++)for(let y=0;y<14;y++){
+   const q=x%20;
+   const f=id===20?y+4*bass+2*sin(q*.63+t*4+y*.4)+1.5*cos(q*1.57-y*.9+t*6)-7:
+    3*sin(q*.314+t*2)+3*cos(y*.65-t*1.7)+2*sin(hypot(q-10,y-7)*.65+t);
+   if(f>5*rand(q+20*y)-2)p(x,y)
+  }
+ }else if(id===21||id===39){
+  for(let i=0;i<6;i++){
+   const z=frac(i/6-t*.33),r=1.25/(z+.035),a=z*4+t*.7;
+   if(id===21)oval(cx,cy,1.5*r,r);
+   else{
+    const pts=Array.from({length:6},(_,j)=>[cx+5*cos(a)+r*1.5*cos(a+j*tau/6),cy+1.5*sin(a)+r*sin(a+j*tau/6)]);
+    pts.forEach((v,j)=>link(v,pts[(j+1)%6]))
+   }
+  }
+ }else if(id===22){
+  const depth=new Float32Array(1400).fill(Infinity);
+  for(let i=0;i<52;i++)for(let j=0;j<23;j++){
+   const a=tau*i/52,b=tau*j/23,r=1+.47*cos(b),rot=v=>spin(v,t*1.3,.6*sin(t),t*.7);
+   const pt=rot([r*cos(a),r*sin(a),.47*sin(b)]),n=rot([cos(b)*cos(a),cos(b)*sin(a),sin(b)]);
+   const [x,y]=project(pt,25).map(round),k=y*100+x;
+   if(pt[2]<depth[k]){depth[k]=pt[2];p(x,y,+(.4-.28*n[0]-.5*n[1]-.4*n[2]>rand(k)))}
+  }
+ }else if(id===23){
+  for(let i=0;i<6;i++){
+   const z=frac(i/6-t*.36)*5+1;let prev;
+   for(let x=-12;x<=12;x++){
+    const y=2.2-1.5*sin(x*.6+t*.8)*cos(z+t*1.9)-.6*cos(x*1.7);
+    const pt=project([x,y,z],6,0,cx,1);if(prev)link(prev,pt);prev=pt
+   }
+  }
+ }else if(id===24){
+  const bits=raster('MACSBOOST'),a=(1-cos(t*1.2))*1.55,scale=.78+.18*cos(2*t);
+  if(a<.45||a>2.65){text(5,abs(sin(t*2))>.7?0:1,'MACSBOOST');return}
+  for(let x=0;x<bits.length;x++)for(let y=0;y<7;y++)if(bits[x]&(1<<y)){
+   const v=spin([(x-bits.length/2)*scale,y-3,0],.32*sin(a),a,.07*cos(t));
+   p(...project(v,45,46,cx,9-5*abs(sin(2*t))))
+  }
+ }else if(id===25||id===29||id===30){
+  const alien=id===30,skull=id===29,Y=alien?round(13-8*clamp(1.5*sin(t*1.35))):5;
+  const X=50+round(skull?2*sin(2*t):0);oval(X,Y,alien?7:6,5,true);
+  for(let s of [-1,1]){
+   const x=X+s*3+round(skull?sin(2*t):0);
+   oval(x,Y,alien?2:1,alien?1:skull?2:1,true,0);
+   if(skull&&beat>0)p(x,Y);
+   if(alien){line(X+s*4,Y-3,X+s*6,Y-5);p(X+s*6,Y-6)}
+  }
+  if(id===25){
+   let y=round(-3+8*min(1,(t%5)*1.3));line(X-7,y,X+7,y,0);
+   for(let s of [-1,1]){line(X+s,y+1,X+s*5,y+1,0);line(X+s*2,y+2,X+s*4,y+2,0)}
+   if(t%5>1){line(48,9,52,9,0);p(47,8,0);p(53,8,0)}
+  }else if(skull){
+   p(X,Y+2,0);let j=11+round(beat);line(X-3,j,X+3,j);for(let i=-2;i<=2;i+=2)p(X+i,j+1)
+  }else{line(49,Y+3,51,Y+3,0);for(let s of [-1,1])line(50+s*6,13,50+s*9,13)}
+ }else if(id===26){
+  for(let y=3;y<13;y++){p(43,y);p(56,y)}line(43,3,56,3);line(43,13,56,13);
+  line(50,0,50,3);p(49+round(beat),0);
+  for(let x of [46,52])line(x+sin(t*2),6,x+2+sin(t*2),6);
+  for(let i=0;i<5;i++){let h=round(energy[3*i]*2);line(46+2*i,10-h,46+2*i,10+h)}
+ }else if(id===27){
+  const a=t*.85,x=50+39*sin(a),w=1.5+4.5*abs(cos(a)),y=6+2*sin(2*a);
+  oval(x,y,w,3,true);p(x+w*.6*Math.sign(cos(a)),y-1,0);
+  if(w<3){p(x-1,y-1,0);p(x+1,y-1,0)}
+  else for(let i=-2;i<=2;i++)line(x-w*Math.sign(cos(a)),y,x-(w+2+beat)*Math.sign(cos(a)),y+i)
+ }else if(id===28){
+  const q=t%6,x=6+q*q*2.6,y=10-min(7,q*q*.35)+sin(t*4);
+  sprite('rocket',x,y-3);line(x+3,y,x+8,y+2*sin(5*t),0);p(x+8,y-1,0);
+  for(let i=0;i<3;i++)line(x-1,y-1+i,x-2-rand(floor(t*20)+i)*6,y)
+ }else if(id===31||id===46){
+  const x=id===31?38:floor((t%6)*18)-10;
+  if(id===31){
+   const obs=90-(t*27)%100;
+   runner(x,5-5*max(0,1-((obs-x-5)/14)**2));line(obs,9,obs,13);line(obs-2,11,obs+2,11);
+   for(let i=0;i<20;i++)if(i*5<x-5||i*5>x+10)text(i,1,'_')
+  }else{const col=clamp(Math.ceil((x+10)/5),0,20);text(col,1,headline.slice(col,20));runner(x,4)}
+ }else if(id===32){
+  const q=frac(t*1.15),size=.3+.09*Math.exp(-((q-.2)**2)/.003)+.06*Math.exp(-((q-.42)**2)/.002);
+  for(let i=0;i<100;i++){
+   const a=tau*i/100;p(50+size*16*sin(a)**3,6-size*(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a)))
+  }
+  for(let i=0;i<6;i++)p(50+(7+14*q)*cos(i*tau/6),6+(3+7*q)*sin(i*tau/6))
+ }else if(id===33||id===44){
+  const q=frac(t/4),x=50+round(5*sin(t*2));saucer(x,0,q>.2&&q<.87?7:0);
+  const cargo=id===44?temp:'UFO';
+  if(q<.38)text(9,1,cargo);
+  else if(q<.76){
+   for(let i=0;i<cargo.length;i++){
+    const rise=clamp((q-.38)*4-i*.16),pattern=rom[cargo.charCodeAt(i)]||rom[63];
+    pattern.forEach((bits,j)=>{for(let k=0;k<7;k++)if((bits>>k)&1)p((45+i*5+j)*(1-rise)+x*rise,7+k-9*rise)})
+   }
+  }
+ }else if(id===34){
+  const q=t%9,x=round(-7+q*11);
+  if(q<5){sprite('cat',x,5);for(let i of [2,5])line(x+i,9,x+i+(i===2?1:-1)*beat,11);p(x-1,6+beat)}
+  else{oval(52,9,5,3,true);sprite('cat',46,5);line(48,10,54,10,0);text(12,0,q>7?'zZ':'z')}
+ }else if(id===36){
+  for(let i=0;i<20;i++){
+   const z=abs(i-9.5)*.46,x=(i-9.5)*(6+z)*5/12;
+   const pillar=(dx,dy,dz)=>project([x+dx,3.25-dy,z+dz],12,6,cx,6.5);
+   const h=energy[i]*6.2;
+   for(let dx of [-.6,0,.6])link(pillar(dx,0,0),pillar(dx,h,0));
+   link(pillar(.6,h,0),pillar(.6,h,.9))
+  }
+ }else if(id===37){
+  for(let i=0;i<20;i++){
+   let a=t*(1.5+rand(i)*3)+i*2.1;
+   for(let j=0;j<2;j++)if((floor(a)+j)%4<2)text(i,j,String.fromCharCode(33+floor(rand(i+floor(a)*50+j)*90)))
+  }
+ }else if(id===38){
+  const a=t*2.2;oval(50,6,6,6);line(50,6,50+6*cos(a),6+6*sin(a));
+  for(let i=0;i<5;i++){const b=i*2.48,d=frac((a-b)/tau),r=2+3*rand(i);
+   if(d<.43){let x=50+r*cos(b),y=6+r*sin(b);p(x,y);if(d<.12)p(x+1,y)}}
+  text(0,0,'SCAN');text(15,1,String(floor(frac(a/tau)*360)).padStart(3,'0')+'DEG')
+ }else if(id===40){
+  for(let y=2;y<14;y++)for(let x=0;x<100;x++){
+   const z=25/(y-1),u=(x-50)*z/25,a=.28*sin(t*.8);
+   if((floor((u*cos(a)+z*sin(a))/3)+floor((z*cos(a)-u*sin(a)+t*5)/3))&1)p(x,y)
+  }
+ }else if(id===41){
+  const a=max(0,-cos(t*1.7)),bits=raster('MACSBOOST');
+  if(!a){text(5,1,'MACSBOOST');return}
+  for(let i=0;i<bits.length;i++)for(let j=0;j<7;j++)if(bits[i]>>j&1){
+   let k=i*7+j;p(27+i+(rand(k)-.5)*48*a,4+j+(rand(k+123)-.62)*14*a+3*a*a)
+  }
+ }else if(id===42){
+  let last;
+  for(let i=0;i<=110;i++){
+   const a=i*tau/110,v=[50+(5+4*bass)*sin(3*a+t),6.5+(3+3*vol)*sin(2*a+t*.4)];
+   if(last)link(last,v);last=v
+  }
+ }else if(id===43||id===49){
+  const x=round(101-(t%6)*20),car=id===49;
+  if(car)sprite('car',x,8,true);else sprite('jet',x,1,true);
+  const col=Math.ceil((x+12)/5);
+  text(col,car?1:0,(car?clean($('msg').value):headline).slice(0,19));
+  if(!car)line(x+10,4,col*5-1,4);else for(let i=0;i<4;i++)p(x+10+rand(i+t)*5,11+rand(i)*2)
+ }else if(id===45){
+  const x=min(27,round((t%4)*18)-6);sprite('bot',x,5);
+  text(Math.ceil((x+6)/5),1,new Date().toTimeString().slice(0,8))
+ }else if(id===47){
+  bars();const x=50+44*sin(t*1.3),i=clamp(floor(x/5),0,19),y=12-round(energy[i]*9)-abs(sin(t*6))*3;
+  p(x,y);p(x+1,y)
+ }else if(id===48){
+  const q=frac(t/3);
+  if(q<.44){for(let j=0;j<14;j++){let x=53-j*.55+2*sin(j*2+floor(t*12));line(x,j,x+1,j)}}
+  else{text(0,0,temp);text(0,1,wx.slice(0,20))}
+ }else if(id===50){
+  const q=frac(t/4);
+  if(q<.68)orbit(50,6,6);
+  const n=round(clamp((q-.35)*3)*20);
+  for(let i=0;i<n;i++){for(let y=0;y<14;y++)for(let j=0;j<5;j++)p(i*5+j,y,0)}
+  text(0,0,(weather.title||'LOCAL').slice(0,n));text(0,1,(temp+' '+wx).slice(0,n))
+ }
+}
+function showGroup(index){
+ category=index;
+ [...$('categories').children].forEach((b,j)=>b.classList.toggle('selected',j===index));
+ [...$('modes').children].forEach((b,i)=>b.hidden=!categories[index][1].includes(i))
+}
+let transition=null;
+const clipSeconds=[5.9,3.95,3.95,5.95,3.8,2.95,5.95,3.95];
+function choose(i){
+ transition=null;crawl=null;
+ if(i===4)$('auto').checked=false;
+ if(i===6){resetPeaks();$('sound').open=true}
+ if(i===8)$('radar').open=true;
+ mode=i;t=0;$('desc').textContent=notes[i];$('now').textContent=names[i];
+ [...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j));
+ if(!categories[category][1].includes(i))showGroup(categories.findIndex(g=>g[1].includes(i)))
+}
+categories.forEach(([name],j)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>showGroup(j);$('categories').append(b)});
+names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>{choose(i);paused=false;$('pause').textContent='Pause';if(!checks.get(i)?.checked)$('auto').checked=false};$('modes').append(b)});
+showGroup(1);choose(12);
+const order=[5,9,10,6,7,8,0,1,2,3,...shows.map((_,i)=>11+i)],checks=new Map();
+function playGroup(all){
+ const ids=all?order:categories[category][1].filter(i=>i!==4);
+ for(const [i,b] of checks)b.checked=ids.includes(i);
+ $('auto').checked=true;paused=false;$('pause').textContent='Pause';choose(ids[0]);remember()
+}
+$('reel').onclick=()=>playGroup(false);$('allShows').onclick=()=>playGroup(true);
+function step(dir){
+ const ids=categories[category][1],i=ids.indexOf(mode);
+ choose(ids[i<0?0:(i+dir+ids.length)%ids.length]);$('auto').checked=false;paused=false;$('pause').textContent='Pause'
+}
+$('back').onclick=()=>step(-1);$('forward').onclick=()=>step(1);
+for(const event of ['pointermove','pointerdown','keydown'])window.addEventListener(event,e=>{
+ activeAt=performance.now();
+ if(e.clientX!=null)pointer={x:clamp(2*e.clientX/window.innerWidth-1,-1,1),y:clamp(2*e.clientY/window.innerHeight-1,-1,1),at:activeAt}
+});
 for(const i of order){
  const label=document.createElement('label'),box=document.createElement('input');
- box.type='checkbox';box.checked=true;label.append(box,' '+names[i]);$('queue').append(label);checks.set(i,box)
+ box.type='checkbox';box.checked=i<43;label.append(box,' '+names[i]);$('queue').append(label);checks.set(i,box)
 }
-const prefs=['msg','rate','duration','light','dim','from','until','night','gain','radius','showPeaks'];
+const prefs=['msg','rate','duration','light','dim','from','until','night','gain','radius','showPeaks','cuts'];
 function remember(){
  try{localStorage.setItem('phosphor13',JSON.stringify({values:prefs.map(k=>$(k).type==='checkbox'?$(k).checked:$(k).value),tickerVersion:1,queue:order.filter(i=>checks.get(i).checked)}))}catch{}
 }
@@ -56,13 +473,26 @@ try{
  if(cfg){prefs.forEach((k,i)=>{if(i>=cfg.values.length)return;$(k)[$(k).type==='checkbox'?'checked':'value']=cfg.values[i]});for(const [i,b] of checks)b.checked=cfg.queue.includes(i)||(!cfg.tickerVersion&&i>=9)}
 }catch{}
 document.addEventListener('change',remember);
+let weatherTurn=0,newsTurn=0;function weatherCut(){return [50,48,44][weatherTurn%3]}
 function rotate(){
+ if(transition){
+  if(!$('auto').checked||!$('cuts').checked||t>=transition.seconds){choose(transition.to)}
+  return
+ }
  const list=order.filter(i=>checks.get(i).checked);
  if(!$('auto').checked){$('next').textContent='Manual';return}
  if(!list.length){$('next').textContent='Select a scene below';return}
  const next=list[(list.indexOf(mode)+1)%list.length];
  if(list.includes(mode)&&mode>=9&&crawl&&!crawl.done&&t>=+$('duration').value){$('next').textContent=names[next]+' after this item';return}
- if(!list.includes(mode)||t>=+$('duration').value){choose(next);return}
+ if(!list.includes(mode)||t>=+$('duration').value){
+  const effect=({5:45,6:47,9:weatherCut(),10:newsTurn%2?46:43,2:49})[next]||({9:44,10:46})[mode];
+  if(effect&&$('cuts').checked&&mode<43&&next<43&&mode!==next&&list.includes(mode)){
+   if(next===10||next===9)pull(next);
+   if(next===9)weatherTurn++;if(next===10)newsTurn++;transition={to:next,clip:effect,seconds:clipSeconds[effect-43]};t=0;
+   $('now').textContent=names[effect];$('next').textContent='Next · '+names[next];return
+  }
+  choose(next);return
+ }
  $('next').textContent=names[next]+' in '+Math.ceil(+$('duration').value-t)+'s'
 }
 $('auto').onchange=()=>{t=0;rotate()};
@@ -462,10 +892,58 @@ function ticker(id,time,dot,print){
  if(!feed)marqueeResume={custom,pos:c.done?0:c.pos}
 }
 
+// Preserve repeated masks, then assign slots to the largest remaining
+// errors. ROM matches are represented directly in character memory.
+function fitFrame(pixels,cells,id,budget=8){
+ const groups=new Map(),backdrop=[32,46,39,45,95,124,58,47,92,43,42,61,235,239];
+ const patterns=backdrop.map(c=>romDots[c]);
+ for(let i=0;i<40;i++){
+  let bits='';
+  for(let j=0;j<35;j++)bits+=pixels[(floor(i/20)*7+floor(j/5))*100+i%20*5+j%5];
+  if(!bits.includes('1'))continue;
+  const a=groups.get(bits)||[];a.push(i);groups.set(bits,a)
+ }
+ function apply(s,code){
+  for(const i of groups.get(s)){
+   cells[i]=code;
+   for(let j=0;j<35;j++)pixels[(floor(i/20)*7+floor(j/5))*100+i%20*5+j%5]=0
+  }
+ }
+ for(const s of groups.keys())if(romByDots.has(s)){apply(s,romByDots.get(s));groups.delete(s)}
+ if(groups.size<=budget)return 0;
+ const diff=(a,b)=>{let n=0;for(let j=0;j<35;j++)if(a[j]!==b[j])n++;return n};
+ const work=[...groups].map(([s,loc])=>{
+  let cost=36,best=0;
+  patterns.forEach((p,i)=>{let d=diff(s,p);if(d<cost){cost=d;best=i}});
+  return {s,loc,cost,code:backdrop[best],match:null}
+ });
+ for(let k=0;k<budget;k++){
+  let best,score=0;
+  for(const q of work){let x=q.cost*q.loc.length*(ram.includes(q.s)?1.16:1);if(x>score){best=q;score=x}}
+  if(!best)break;
+  for(const q of work){
+   const d=diff(best.s,q.s);
+   if(d<q.cost){q.cost=d;q.match=best.s}
+  }
+ }
+ let changed=0;
+ for(const q of work)if(q.cost){
+  changed+=q.loc.length;
+  if(!q.match)apply(q.s,q.code);
+  else for(const i of q.loc)for(let j=0;j<35;j++)pixels[(floor(i/20)*7+floor(j/5))*100+i%20*5+j%5]=+q.match[j]
+ }
+ return changed
+}
+
 function scene(m,t){
  let pixels=new Uint8Array(1400),cells=Array(40).fill(32);
  function dot(x,y){x=Math.round(x);y=Math.round(y);if(x>=0&&x<100&&y>=0&&y<14)pixels[y*100+x]=1}
  function print(i,s){for(let c of s)if(i<40)cells[i++]=c.charCodeAt(0)}
+ if(m>=11){
+  renderShow(m,t,pixels,cells);
+  const reduced=fitFrame(pixels,cells,m);
+  return {pixels,cells,reduced,packId:m,budget:8}
+ }
  if(m===0){
  let tri=x=>1-Math.abs(x%2-1),x=6+87*tri(t*.48),y=1+11*tri(t*1.37+.2);
  for(let j=-1;j<=1;j++){dot(x+j,y);dot(x,y+j)}
@@ -487,7 +965,9 @@ function scene(m,t){
 // Convert a 100 x 14 bitmap into shared tiles. Keep frequent patterns, approximate overflow by Hamming distance.
 const slots=Array.from({length:10},(_,i)=>i);
 let age=Array(10).fill(0),serialFrame=0;
-function compile({pixels,cells,tickerRow=false,analyzer=false}){
+function compile(frame){
+ const {pixels,cells,tickerRow=false,analyzer=false,packId,budget}=frame;
+ const rollback=packId?{slots:ram.slice(),age:age.slice(),prev,serialFrame,raw:cells.slice()}:null;
  const count=new Map(),tiles=cells.map((_,i)=>{
   let s='';
   for(let j=0;j<35;j++)s+=pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5];
@@ -555,6 +1035,14 @@ function compile({pixels,cells,tickerRow=false,analyzer=false}){
   // A saturated 10-slot transition may have a circular dependency.
   // Retire only the least-used obsolete code if no move will free one.
   if(!slots.some(k=>!keep.includes(ram[k])&&!next.includes(k+246))){
+   // Nothing has been transmitted. Retry dense effects with one fewer
+   // pattern rather than inserting a blank in the middle of a frame.
+   if(rollback&&budget>1){
+    ram=rollback.slots;age=rollback.age;prev=rollback.prev;serialFrame=rollback.serialFrame;
+    frame.cells=rollback.raw;frame.budget--;
+    frame.reduced+=fitFrame(pixels,frame.cells,packId,frame.budget);
+    return compile(frame)
+   }
    const uses=k=>next.filter(c=>c===246+k).length;
    const victim=slots.filter(k=>!keep.includes(ram[k])).sort((a,b)=>uses(a)-uses(b))[0];
    next=next.map(c=>c===246+victim?32:c)
@@ -584,8 +1072,8 @@ $('link').onclick=async()=>{let b=$('link');b.disabled=true;try{if(port)return a
 let wireEnd=0,frameDue=0;
 async function tick(){
  let now=performance.now(),dt=now-last;last=now;
- if(!paused||!prev.length){if(!paused){t+=Math.min(dt,150)/1000;rotate();}let {out,cells,n}=compile(scene(mode,t));draw(cells);frames++;bytes+=out.length;
- if(now-start>=1000){$('stats').textContent=Math.round(frames*1000/(now-start))+' FPS   ·   '+Math.round(bytes*1000/(now-start))+' / 1920 B/s   ·   '+Math.min(n,10)+' / 10 glyphs   ·   '+Math.max(0,n-10)+' approximated'+([2,9,10].includes(mode)?'   ·   '+cells.slice(20).filter(v=>v>32&&v<246).length+' built-in':'');frames=bytes=0;start=now}
+ if(!paused||!prev.length){if(!paused){t+=Math.min(dt,150)/1000;rotate();}const frame=scene(transition?.clip??mode,t);let {out,cells,n}=compile(frame);draw(cells);frames++;bytes+=out.length;
+ if(now-start>=1000){$('audioBadge').textContent=fft?'LIVE AUDIO':'DEMO AUDIO';$('stats').textContent=Math.round(frames*1000/(now-start))+' FPS   ·   '+Math.round(bytes*1000/(now-start))+' / 1920 B/s   ·   '+Math.min(n,10)+' / 10 glyphs   ·   '+(frame.reduced??Math.max(0,n-10))+' approximated'+([2,9,10].includes(mode)?'   ·   '+cells.slice(20).filter(v=>v>32&&v<246).length+' built-in':'');frames=bytes=0;start=now}
  await transmit(out)
  const interval=1000/+$('rate').value;
  // Carry fractional timing forward. Limit queued work to one frame.
