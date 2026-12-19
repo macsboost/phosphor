@@ -3,7 +3,7 @@
 body{background:#101517;color:#e7edea;font:16px/1.5 system-ui;margin:7vh auto;width:min(92%,960px)}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{letter-spacing:-2px;font-size:36px;margin:0}small,output,b{font:13px monospace;letter-spacing:1px;color:#89eed7}canvas{width:100%;display:block;filter:drop-shadow(0 0 5px #00ffbe66)}article{background:#041414;border:9px solid #30383a;border-radius:16px;box-shadow:inset 0 4px 20px black,0 10px 30px #0005;padding:4% 3%;margin:22px 0}button,select,input{padding:11px;background:#20292c;color:inherit;border:1px solid #455155;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button,select{cursor:pointer}button.active,button:hover{color:#101517;background:#8df5d9}input[type=text]{width:100%;margin:8px 0 18px}p,label,details{color:#aebfc2;font-size:14px}details{border-top:1px solid #394348;margin-top:22px;padding-top:16px}summary{cursor:pointer;color:white}output{display:block;margin:16px 0}a{color:#8df5d9}
 body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-color:#77edd2;vertical-align:middle}details section{margin:14px 0;gap:16px}summary{font-weight:600}section.strip{margin-top:18px}#queue label{color:#ceeee7}button:disabled{opacity:.5}#modes button{font-size:14px;padding:9px 12px}#level{min-width:72px}#glass{transition:opacity .25s}
 </style>
-<header><h1>Phosphor <small>1.6</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
+<header><h1>Phosphor <small>1.7</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
 <article><canvas id="glass" width="1200" height="170"></canvas></article>
 <section id="modes"></section><p id="desc"></p>
 <label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
@@ -27,7 +27,7 @@ body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-
 <p>Checks every five minutes while active. BBC News via RSS2JSON or Hacker News via Algolia. CACHE means the last refresh failed.</p><p id="newsState">Ready</p></details>
 <details id="sound"><summary>Spectrum • audio input</summary>
 <p>Choose a microphone or share a tab with audio. Analysis stays on this PC. Sharing requires an audio track. Capture continues during the playlist until stopped.</p>
-<section><button id="mic">Microphone</button><button id="tab">Share audio</button><button id="mute">Stop audio</button><label>Gain <input type="range" min="0.5" max="3" step=".1" value="1.3" id="gain"></label></section><p id="audioState">Demo signal</p></details>
+<section><button id="mic">Microphone</button><button id="tab">Share audio</button><button id="mute">Stop audio</button><label><input type="checkbox" id="showPeaks" checked> Peak indicators</label><label>Gain <input type="range" min="0.5" max="3" step=".1" value="1.3" id="gain"></label></section><p id="audioState">Demo signal</p><p>Peaks hold briefly, then fall above each bar. Turn them off for full 14-pixel bar resolution.</p></details>
 <details id="radar"><summary>Aircraft • nearby traffic</summary>
 <p>Defaults to Rock Hill, SC. Start live sends these coordinates and radius to <a href="https://www.adsb.lol/">ADSB.lol</a> every 30 seconds. Position is rounded to two decimals. Data may be delayed. For entertainment only.</p>
 <section><label>Latitude <input id="lat" type="number" min="-90" max="90" step="any" value="34.93"></label><label>Longitude <input id="lon" type="number" min="-180" max="180" step="any" value="-81.03"></label><label>Radius (NM) <input type="number" min="1" max="100" id="radius" value="30"></label></section>
@@ -38,22 +38,22 @@ body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-
 const $=id=>document.getElementById(id),ctx=$('glass').getContext('2d'),A=[33,15,34,16,35,17,0,18,29,11,30,12,31,13,32,14,25,7,26,8,27,9,28,10,21,3,22,4,23,5,24,6,0,0,0,0,19,1,20,2],B=[29,20,11,2,28,19,10,1,31,22,13,4,30,21,12,3,33,24,15,6,32,23,14,5,35,26,17,8,34,25,16,7,0,0,0,0,0,27,18,9];
 function pack(s,map){let out=[0,0,0,0,0];map.forEach((n,i)=>{if(n&&s[n-1]=='1')out[i>>3]|=128>>(i%8)});return out}
 let mode=0,t=0,paused=false,ram=[],prev=[],writer,port,deadline=0,last=performance.now(),frames=0,bytes=0,start=last;
-const names=['Rally','Equalizer','Marquee','Wave','Dot test','Clock','Spectrum','Aquarium','Aircraft','Weather','News'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a pixel-by-pixel crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.','Local time • rolling hours and minutes with seconds at right.','Ten bands with falling peaks • select an audio source below.','Two fish swim through rising bubbles.','Nearby traffic • enable the live feed below.','Local conditions and today’s forecast • set coordinates under Weather, news & scrolling.','Rolling headlines • choose your source under Weather, news & scrolling.'];
+const names=['Rally','Equalizer','Marquee','Wave','Dot test','Clock','Spectrum','Aquarium','Aircraft','Weather','News'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a pixel-by-pixel crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.','Local time • rolling hours and minutes with seconds at right.','20 bands • 45 Hz to 16 kHz • select an audio source below.','Two fish swim through rising bubbles.','Nearby traffic • enable the live feed below.','Local conditions and today’s forecast • set coordinates under Weather, news & scrolling.','Rolling headlines • choose your source under Weather, news & scrolling.'];
 let crawl=null;
-function choose(i){crawl=null;if(i===4)$('auto').checked=false;if(i===6)$('sound').open=true;if(i===8)$('radar').open=true;mode=i;t=0;$('desc').textContent=notes[i];[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j))}
+function choose(i){crawl=null;if(i===4)$('auto').checked=false;if(i===6){resetPeaks();$('sound').open=true}if(i===8)$('radar').open=true;mode=i;t=0;$('desc').textContent=notes[i];[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j))}
 names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>choose(i);$('modes').append(b)});choose(0)
 const order=[5,9,10,6,7,8,0,1,2,3],checks=new Map();
 for(const i of order){
  const label=document.createElement('label'),box=document.createElement('input');
  box.type='checkbox';box.checked=true;label.append(box,' '+names[i]);$('queue').append(label);checks.set(i,box)
 }
-const prefs=['msg','rate','duration','light','dim','from','until','night','gain','radius'];
+const prefs=['msg','rate','duration','light','dim','from','until','night','gain','radius','showPeaks'];
 function remember(){
  try{localStorage.setItem('phosphor13',JSON.stringify({values:prefs.map(k=>$(k).type==='checkbox'?$(k).checked:$(k).value),tickerVersion:1,queue:order.filter(i=>checks.get(i).checked)}))}catch{}
 }
 try{
  const cfg=JSON.parse(localStorage.getItem('phosphor13'));
- if(cfg){prefs.forEach((k,i)=>{$(k)[$(k).type==='checkbox'?'checked':'value']=cfg.values[i]});for(const [i,b] of checks)b.checked=cfg.queue.includes(i)||(!cfg.tickerVersion&&i>=9)}
+ if(cfg){prefs.forEach((k,i)=>{if(i>=cfg.values.length)return;$(k)[$(k).type==='checkbox'?'checked':'value']=cfg.values[i]});for(const [i,b] of checks)b.checked=cfg.queue.includes(i)||(!cfg.tickerVersion&&i>=9)}
 }catch{}
 document.addEventListener('change',remember);
 function rotate(){
@@ -103,7 +103,16 @@ function clock(dot,print,now=new Date()){
  print(7,'.');print(27,"'");print(17,'SEC');print(37,' '+now.toTimeString().slice(6,8))
 }
 let stream,ac,fft,data;
-const peaks=Array(10).fill(0),hold=Array(10).fill(0);
+const bands=20;
+const peaks=Array(bands).fill(0),hold=Array(bands).fill(0);
+function resetPeaks(){peaks.fill(0);hold.fill(0)}
+$('showPeaks').onchange=resetPeaks;
+function spectrumEdges(rate,size){
+ const high=Math.min(16000,rate/2);
+ return Array.from({length:bands+1},(_,i)=>Math.round(45*(high/45)**(i/bands)*size/rate))
+}
+let edges;
+
 function stopSound(){
  if(stream)stream.getTracks().forEach(x=>x.stop());
  if(ac)ac.close().catch(()=>{});
@@ -114,7 +123,7 @@ async function listen(tab){
  try{
   stream=await (tab?navigator.mediaDevices.getDisplayMedia({video:true,audio:true}):navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}));
   if(!stream.getAudioTracks().length)throw Error('Select a source with audio sharing enabled.');
-  ac=new AudioContext();await ac.resume();fft=ac.createAnalyser();fft.fftSize=4096;fft.smoothingTimeConstant=.7;
+  ac=new AudioContext();await ac.resume();fft=ac.createAnalyser();fft.fftSize=8192;edges=spectrumEdges(ac.sampleRate,fft.fftSize);fft.smoothingTimeConstant=.7;
   data=new Uint8Array(fft.frequencyBinCount);ac.createMediaStreamSource(stream).connect(fft);
   const active=stream;for(const track of stream.getTracks())track.onended=()=>{if(stream===active)stopSound()};
   $('audioState').textContent=tab?'Live • shared audio':'Live • microphone';choose(6)
@@ -122,24 +131,34 @@ async function listen(tab){
  finally{$('mic').disabled=$('tab').disabled=false}
 }
 $('mic').onclick=()=>listen(false);$('tab').onclick=()=>listen(true);$('mute').onclick=stopSound;
+// Heights 0/1/3/5/7 fit four bar glyphs per half. Isolated peak
+// rows 3 and 6 use ROM '-' and '_'. Four combinations and a top
+// stroke complete the nine-pattern palette with one spare slot.
+function barHeight(h){
+ const half=h>=7?7:0;
+ return half+[0,1,1,3,3,5,5,7][h-half]
+}
 function spectrum(dot,print,t){
+ const enabled=$('showPeaks').checked,now=performance.now()/1000;
  if(fft)fft.getByteFrequencyData(data);
- for(let i=0;i<10;i++){
-  let amp=.36+.22*Math.sin(4*t+i)+.19*Math.cos(9*t-i*.5);
+ for(let i=0;i<bands;i++){
+  let amp=.36+.22*Math.sin(4*t+i*.52)+.19*Math.cos(9*t-i*.29);
   if(fft){
-   const bin=j=>Math.max(1,Math.round(45*1.75**j*fft.fftSize/ac.sampleRate));
-   let max=0;for(let j=bin(i);j<Math.min(data.length,bin(i+1));j++)max=Math.max(max,data[j]);
+   let max=0;for(let j=edges[i];j<edges[i+1];j++)max=Math.max(max,data[j]);
    amp=Math.max(0,(max-42)/213)
   }
-  const h=Math.max(0,Math.min(14,Math.round(amp*14*+$('gain').value)));
-  const now=performance.now()/1000;
-  if(h>=peaks[i]){peaks[i]=h;hold[i]=now+.22}
-  else if(now>hold[i]){peaks[i]=Math.max(h,peaks[i]-1);hold[i]=now+.09}
-  for(let y=14-h;y<14;y++)for(let k=0;k<5;k++)dot(i*10+k,y);
-  if(peaks[i]){
-   const y=14-peaks[i],row=7*Math.floor(y/7)+[0,3,6][Math.round((y%7)/3)];
-   for(let k=6;k<=8;k++)dot(i*10+k,row)
+  const raw=Math.max(0,Math.min(14,Math.round(amp*14*+$('gain').value)));
+  const h=enabled?barHeight(raw):raw;
+  for(let y=14-h;y<14;y++)for(let k=0;k<5;k++)dot(i*5+k,y);
+  if(!enabled)continue;
+  if(raw>=peaks[i]){peaks[i]=raw;hold[i]=now+.22}
+  else if(now>=hold[i]){
+   const steps=1+Math.floor((now-hold[i])/.09);
+   peaks[i]=Math.max(raw,peaks[i]-steps);hold[i]+=.09*steps
   }
+  if(peaks[i]<=raw)continue;
+  const y=14-peaks[i],row=7*Math.floor(y/7)+3*Math.round((y%7)/3);
+  if(row<13-h)for(let k=0;k<5;k++)dot(i*5+k,row)
  }
 }
 function tank(dot,t){
@@ -463,16 +482,16 @@ function scene(m,t){
  else if(m===7)tank(dot,t);
  else if(m===8)aircraft(dot,print,t);
  else for(let i=0;i<40;i++)for(let j=0;j<7;j++)dot(i%20*5+(j<5?j:j-2),Math.floor(i/20)*7+(j<5?j:6))
- return {pixels,cells,tickerRow:m===2||m===9||m===10}
+ return {pixels,cells,analyzer:m===6,tickerRow:m===2||m===9||m===10}
 }
 // Convert a 100 x 14 bitmap into shared tiles. Keep frequent patterns, approximate overflow by Hamming distance.
 const slots=Array.from({length:10},(_,i)=>i);
 let age=Array(10).fill(0),serialFrame=0;
-function compile({pixels,cells,tickerRow=false}){
+function compile({pixels,cells,tickerRow=false,analyzer=false}){
  const count=new Map(),tiles=cells.map((_,i)=>{
   let s='';
   for(let j=0;j<35;j++)s+=pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5];
-  if(tickerRow&&i>=20&&romByDots.has(s)&&s.includes('1')){
+  if(((tickerRow&&i>=20)||analyzer)&&romByDots.has(s)&&s.includes('1')){
    cells[i]=romByDots.get(s);return ''
   }
   if(s.includes('1'))count.set(s,(count.get(s)||0)+1);
