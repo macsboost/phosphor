@@ -180,13 +180,36 @@ if(fps===30){
   assert.equal($('wordInput').value,'MACSBOOST');$('resetTune').onclick()
  }
  app.choose(51);$('tempo').max=250;$('tempo').value=150;$('tempo').oninput();
- app.choose(24);$('wordInput').value='0123456789ABCDEFGHIJK';$('wordInput').oninput();$('applyWord').onclick();
+ app.choose(24);$('wordInput').value='0123456789ABCDEFGHIJK';$('wordInput').oninput();
+ $('secondInput').value='Second message';$('secondInput').oninput();$('applyWord').onclick();
  for(const id of [24,51,52,53,54,55]){
   app.choose(id);assert.equal($('wordInput').value,'0123456789ABCDEFGHIJ');
-  if(id===51)assert.equal($('tempo').value,150)
+  assert.equal($('secondInput').value,'Second message');
+  if(id===51)assert.equal($('tempo').value,150);
+  for(const flip of ['X','Second message','ABCDEFGHIJKLMNOPQRST']){
+   $('secondInput').value=flip;$('secondInput').oninput();
+   const held=new Set();
+   for(let j=0;j<=300;j++){
+    global.where=['two faces',profile,id,flip,j];
+    const r=app.compile(app.scene(id,j/20));assert(r.n<=8);decode(r.out);assert.deepEqual(screen,r.cells);
+    for(const row of [0,20]){
+     const line=String.fromCharCode(...screen.slice(row,row+20));
+     if(line.trim()===flip||line.trim()==='0123456789ABCDEFGHIJ'){
+      assert.equal(line.indexOf(line.trim()),Math.floor((20-line.trim().length)/2));
+      held.add(line.trim())
+     }
+    }
+   }
+   assert.deepEqual([...held],['0123456789ABCDEFGHIJ',flip])
+  }
+  $('secondInput').value='Second message';$('secondInput').oninput()
  }
+ $('secondInput').value='SPECIAL';$('secondInput').oninput();
  $('wordInput').value='ONLY VORTEX';$('wordInput').oninput();
  app.choose(52);assert.equal($('wordInput').value,'0123456789ABCDEFGHIJ');
+ assert.equal($('secondInput').value,'Second message');
+ $('secondInput').value='';$('secondInput').oninput();$('applyWord').onclick();
+ app.choose(55);assert.equal($('secondInput').value,'');
  app.choose(41);assert.equal($('wordInput').value,'MACSBOOST');
  for(const id of [24,51,52,53,54,55]){app.choose(id);$('resetTune').onclick()}
  console.log('Custom text',profile,'6720 frames');
