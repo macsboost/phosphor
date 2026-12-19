@@ -1,4 +1,4 @@
-# Phosphor 1.3
+# Phosphor 1.4
 
 Single-file Web Serial controller for a 20 × 2 IEE VFD. Open the downloaded Phosphor.html in desktop Chrome or Edge. No package installation or build step is needed.
 
@@ -7,6 +7,16 @@ Single-file Web Serial controller for a 20 × 2 IEE VFD. Open the downloaded Pho
 Use the same profile that worked in 1.2. For a new display, confirm IEE native mode, European font, 19200 baud and 8N1. Select Dot test and check the diagonal before trying animation. Keep the page visible and close other applications using the COM port. The browser asks you to choose the port. There is no serial readback.
 
 The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 1.3 scenes and brightness commands have been tested in software only.
+
+## Tickers
+
+Weather and News are included in Playlist. Select a scene to play it immediately. The Marquee, Weather and News share a 45-column strip that shifts one dot at a time. Nine visible cells leave one free slot for safe updates. The other cells hold steady details. The glass has fixed gaps between character cells. Set the crawl to 8–20 pixels per second and leave the frame limit at 30 or higher. When bandwidth is tight, the crawl slows instead of jumping columns.
+
+Weather and News finish the item in progress before rotating. Choose Weather, news & scrolling for settings. Live feeds start automatically when shown and can be disabled. Refresh both fetches immediately.
+
+- Weather uses [Open-Meteo](https://open-meteo.com/) with a 10-minute refresh while active. The default is Rock Hill, South Carolina. Coordinates control the forecast and reset after reload. Use my location requires permission. Only coordinates rounded to two decimals go to Open-Meteo.
+- News checks every five minutes while active. Choose BBC US & Canada, World, Technology or Science via [RSS2JSON](https://rss2json.com/), or Hacker News via [Algolia](https://hn.algolia.com/). Headlines are limited to 220 characters each. Provider caching can affect freshness.
+- On failure, the display marks previously fetched items CACHE and retries after one minute while active. Cached items expire after 30 minutes.
 
 ## Controls
 
