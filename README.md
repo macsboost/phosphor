@@ -1,4 +1,4 @@
-# Phosphor 1.4
+# Phosphor 1.5
 
 Single-file Web Serial controller for a 20 × 2 IEE VFD. Open the downloaded Phosphor.html in desktop Chrome or Edge. No package installation or build step is needed.
 
@@ -10,9 +10,9 @@ The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) p
 
 ## Tickers
 
-Weather and News are included in Playlist. Select a scene to play it immediately. The Marquee, Weather and News share a 45-column strip that shifts one dot at a time. Nine visible cells leave one free slot for safe updates. The other cells hold steady details. The glass has fixed gaps between character cells. Set the crawl to 8–20 pixels per second and leave the frame limit at 30 or higher. When bandwidth is tight, the crawl slows instead of jumping columns.
+Weather and News are included in Playlist. Select a scene to play it immediately. Marquee, Weather and News move from the far right to the far left across all 100 dots of the bottom row. The top row shows the source and temperature, item count or time. Each step shifts by one dot. The layout checks all five possible alignments of each word and inserts space between groups so at most nine cells carry moving text at once. This leaves a spare slot for updates. Longer words use narrower letters and exceptionally long tokens split with a hyphen. The 20 cells cannot all display independent moving glyphs simultaneously. The glass has fixed gaps between character cells. Set the crawl to 8–20 pixels per second and leave the frame limit at 30 or higher. When bandwidth is tight, the crawl slows instead of jumping columns.
 
-Weather and News finish the item in progress before rotating. Choose Weather, news & scrolling for settings. Live feeds start automatically when shown and can be disabled. Refresh both fetches immediately.
+Weather and News finish the item in progress before rotating. Marquee resumes on the next visit. Choose Weather, news & scrolling for settings. Live feeds start automatically when shown and can be disabled. Refresh both fetches immediately.
 
 - Weather uses [Open-Meteo](https://open-meteo.com/) with a 10-minute refresh while active. The default is Rock Hill, South Carolina. Coordinates control the forecast and reset after reload. Use my location requires permission. Only coordinates rounded to two decimals go to Open-Meteo.
 - News checks every five minutes while active. Choose BBC US & Canada, World, Technology or Science via [RSS2JSON](https://rss2json.com/), or Hacker News via [Algolia](https://hn.algolia.com/). Headlines are limited to 220 characters each. Provider caching can affect freshness.
