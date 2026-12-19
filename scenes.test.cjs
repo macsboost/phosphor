@@ -5,21 +5,23 @@ const doc={getElementById:el,createElement:()=>({style:{},append(){},getContext(
 const source=fs.readFileSync(__dirname+'/Phosphor.html','utf8').split('<script>')[1].split('}tick()')[0]+'}';
 const app=new Function('window','document',source+'\nreturn {names,categories,order,scene,outputFrame,choose,reset,glyph,A,B,snapshot,renderPlaylist}')({addEventListener(){}},doc);
 for(const [id,min,max] of [['tempo',25,250],['depth',0,175],['limit',1,8],['length',0,60]])Object.assign(el(id),{min,max});
-const ids=[58,59,60,61,62];
-assert.deepEqual(app.names.slice(57,63),['Text board','Nuclear Orbit','Depth Bounce','Dolphin','Shark','Goldfish']);
+const additions=['Cruiser','Cybertruck','Race Car','Horse','Dancing Baby','Cursor Eyes','Googly Eyes','Night Watch','Eye Wall'];
+const ids=[58,59,60,61,62,...additions.map((_,i)=>63+i)];
+assert.deepEqual(app.names.slice(57,72),['Text board','Nuclear Orbit','Depth Bounce','Dolphin','Shark','Goldfish',...additions]);
 assert(!app.order.includes(57));
 function depth(d){el('depth').value=d;el('depth').oninput()}
 function dots(id,t){return app.scene(id,t,undefined,true).pixels}
 for(const id of ids){
  assert(app.order.includes(id));
- for(const name of ['Premiere','3D'])assert(app.categories.find(([n])=>n===name)[1].includes(id));
- if(id>=60)assert(app.categories.find(([n])=>n==='Characters')[1].includes(id));
+ const groups=id<=62?['Premiere','3D']:id<=65?['Motors']:id<=67?['Characters']:['Eyes'];
+ if(id>=60&&id<=62)groups.push('Characters');
+ for(const name of groups)assert(app.categories.find(([n])=>n===name)?.[1].includes(id),app.names[id]+' missing from '+name);
  app.choose(id);
  assert(!el('depthLabel').hidden&&el('wordTools').hidden);
  assert.equal(+el('depth').value,100);
  const sample=()=>[.5,1.45,3.3,7.2].map(t=>dots(id,t));
  depth(0);const flat=sample();
- depth(175);assert.notDeepEqual(sample(),flat);
+ depth(175);assert.notDeepEqual(sample(),flat,app.names[id]+' tuning has no effect');
  depth(100+(id-58)*5)
 }
 app.choose(11);assert(el('depthLabel').hidden);
@@ -70,6 +72,18 @@ function decoder(map){
   return {screen,bits:screen.map(c=>c>=246?ram[c]:app.glyph(c)).join('')}
  }
 }
+// IEE bits arrive in character order. A top and bottom pixel alone would
+// pass a bounding-box test, so count actual occupied scanlines as well.
+function scanlines(bits){
+ let count=0;
+ for(let y=0;y<14;y++){
+  const offset=Math.floor(y/7)*700+(y%7)*5;
+  for(let x=offset;x<offset+700;x+=35){
+   if(bits.slice(x,x+5).includes('1')){count++;break}
+  }
+ }
+ return count
+}
 let tested=0;
 for(const profile of ['A','B']){
  el('profile').value=profile;app.reset();
@@ -77,19 +91,31 @@ for(const profile of ['A','B']){
  for(const d of [0,100,175])for(const id of ids){
   app.choose(id);depth(d);
   const frames=new Set();
+  let twoRows=0,height=0;
   for(let j=0;j<12*30;j++){
    const frame=app.outputFrame(id,j/30),{screen,bits}=decode(frame.out);
    assert.deepEqual(screen,frame.cells);
    assert.equal(bits,frame.cells.map(app.glyph).join(''));
-   assert(frame.n<=9&&frame.out.length<=512&&bits.includes('1'));
+   assert(frame.n<=9&&frame.out.length<=512&&bits.includes('1'),app.names[id]+' frame '+j+' at '+d+'%');
+   if(id>=63)assert.equal(frame.reduced,0,app.names[id]+' lost detail at '+d+'%')
+   if(id>=63&&d===100){
+    if(bits.slice(0,700).includes('1')&&bits.slice(700).includes('1'))twoRows++;
+    height=Math.max(height,scanlines(bits))
+   }
    frames.add(bits);tested++
   }
-  assert(frames.size>60,'animation stalled')
+  if(id<=62)assert(frames.size>60,'animation stalled');
+  else if(d===100){
+   assert(frames.size>=30,app.names[id]+' stopped moving');
+   assert.equal(height,14,app.names[id]+' never reached the full display height');
+   assert(twoRows>=342,app.names[id]+' used both rows for only '+twoRows+' frames')
+  }
  }
 }
 (async()=>{
  const expected={58:{depth:75},59:{depth:165,tempo:175},60:{length:3},
   61:{depth:150,tempo:80,length:4},62:{depth:35,tempo:140,length:1}};
+ for(const id of ids.filter(i=>i>=63))expected[id]={depth:50+(id-63)*15,tempo:125,limit:6,length:2};
  for(const id of ids){
   app.choose(id);el('resetTune').onclick();
   for(const [key,value] of Object.entries(expected[id])){el(key).value=value;el(key).oninput()}
@@ -99,21 +125,27 @@ for(const profile of ['A','B']){
  const prefs={duration:2,rate:30};
  for(const profile of ['A','B']){
   const output={family:'iee',profile,geometry:'20x2',baud:19200,framing:'8N1',rowOrder:'reverse'};
-  const packets=[],markers=[],elapsed={};
+  const packets=[],markers=[],elapsed={},starts=[];
   const info=await app.renderPlaylist({queue:ids,output,prefs,settings},(ms,data,clock,scene)=>{
-   if(scene!=null){markers.push(scene);elapsed[scene]=0;return}
+   if(scene!=null){markers.push(scene);starts.push(packets.length);elapsed[scene]=0;return}
    assert(!clock&&ms>=Math.ceil(data.length*1000/1920));
    elapsed[markers.at(-1)]+=ms;
    packets.push(data)
   });
   assert.deepEqual(markers,ids);
-  assert(info.durationMs>=12000&&info.durationMs<12300);
+  assert.equal(info.durationMs,Object.values(elapsed).reduce((sum,ms)=>sum+ms,0));
+  const targetMs=ids.reduce((ms,id)=>ms+1000*(expected[id].length||prefs.duration),0);
+  assert(info.durationMs>=targetMs&&info.durationMs<targetMs+60*ids.length);
   for(const id of ids){
    const target=1000*(expected[id].length||prefs.duration);
    assert(elapsed[id]>=target&&elapsed[id]<target+100)
   }
   const decode=decoder(app[profile]);
   const first=packets.map(packet=>decode(packet).bits);
+  starts.push(first.length);
+  ids.forEach((id,i)=>{
+   if(id>=63)assert(new Set(first.slice(starts[i],starts[i+1])).size>1,app.names[id]+' static in standalone mode')
+  });
   assert.deepEqual(packets.map(packet=>decode(packet).bits),first,'standalone replay changed the visible frames')
  }
  console.log('PASS',tested,'IEE frames, animation controls, depth, motion, UART timing and standalone loop safety')

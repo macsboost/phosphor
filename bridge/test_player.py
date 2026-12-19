@@ -116,7 +116,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         settings = {"61": {"depth": 90, "limit": 3}, "62": {"depth": 125, "limit": 7}}
         show = playlist(frames, queue=[61, 62], settings=settings, prefs={"light": 8})
         upload(self.engine, show, stride=1)
-        for invalid in (57, 63):
+        for invalid in (57, 72):
             with self.assertRaisesRegex(ValueError, "scene list"):
                 upload(self.engine, playlist(frames, queue=[61, invalid]))
             with self.assertRaisesRegex(ValueError, "scene marker"):
@@ -130,6 +130,23 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.engine.config()["settings"], settings)
         self.assertEqual(self.board.writes, [bytes([25, 48, 255, 5]), b"SHARK",
                                              bytes([25, 48, 255, 1]), b"GOLDFISH"])
+
+    async def test_two_row_scenes_on_cold_boot(self):
+        ids = list(range(63, 72))
+        settings = {str(i): dict(depth=(i - 63) * 20, tempo=i + 25, length=5, limit=i % 8 + 1)
+                    for i in ids}
+        frames = b"".join(scene(i) + packet(60000 if i == 71 else 5, bytes([i])) for i in ids)
+        upload(self.engine, playlist(frames, queue=ids, settings=settings, prefs={"light": 8}), stride=1)
+        await self.start()
+        for _ in range(100):
+            if bytes([71]) in self.board.writes:
+                break
+            await asyncio.sleep(0.01)
+        self.assertEqual(self.engine.error, "")
+        self.assertEqual(self.engine.config()["queue"], ids)
+        self.assertEqual(self.engine.config()["settings"], settings)
+        self.assertEqual(self.board.writes[1::2], [bytes([i]) for i in ids])
+        self.assertEqual(self.board.writes[::2], [bytes([25, 48, 255, 7 - i % 8]) for i in ids])
 
     async def test_interrupted_and_capacity(self):
         self.engine.begin(600, 0)

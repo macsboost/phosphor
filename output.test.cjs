@@ -43,12 +43,17 @@ el('boardText').value='FIRST\nSECOND\nTHIRD\nFOURTH';
   assert.equal(app.outputFrame(57,0).out.length,0);
   for(const m of app.names.keys()){
    app.choose(m);
+   let visible=false;
    for(const time of [0,.4,1.75,3.32]){
     const r=app.outputFrame(m,time);
     assert.equal(r.cells.length,rows*cols);assert(r.out.length<=512);
-    if(d.id!=='iee')assert(r.cells.every(c=>c>=32&&c<=126));
+    if(d.id!=='iee'){
+     assert(r.cells.every(c=>c>=32&&c<=126));
+     if(r.cells.some(c=>c!==32))visible=true
+    }
     frames++
    }
+   if(d.id!=='iee'&&m>=63&&m<=71)assert(visible,app.names[m]+' missing on '+d.id+' '+layout)
   }
  }
  console.log('PASS',frames,'rendered frames across display profiles, layouts and row orders');

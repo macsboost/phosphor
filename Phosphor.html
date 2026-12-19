@@ -58,7 +58,7 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 #showProgress{width:100%;height:9px;accent-color:#89eed7}
 #displaySetup #shareQueue{width:auto;margin:0 4px 0 0}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.4</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.5</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
@@ -313,13 +313,24 @@ const shows=[
  ['Depth Bounce','A spinning ball rebounds off the floor, side walls and far wall of a perspective court.'],
  ['Dolphin','A dolphin beats its flukes, banks at each end and swims back through deeper water.'],
  ['Shark','A reef shark cuts through the water, banks and snaps its jaws on the next pass.'],
- ['Goldfish','A fantail goldfish darts, coasts and blows bubbles that drift to the surface.']
+ ['Goldfish','A fantail goldfish darts, coasts and blows bubbles that drift to the surface.'],
+ ['Cruiser','A classic coupe rolls past the mountains on spinning wheels.'],
+ ['Cybertruck','A wedge-shaped electric pickup rolls past a starry sky.'],
+ ['Race Car','An open-wheel racer tears past with a high rear wing.'],
+ ['Horse','A galloping horse stretches into its stride with mane and tail streaming.'],
+ ['Dancing Baby','A little dancer bobs, steps and swings both arms.'],
+ ['Cursor Eyes','Move your mouse across the page or drag on the glass. The eyes follow your pointer. Standalone playback uses a moving target.'],
+ ['Googly Eyes','Two loose pupils roll, coast and spin in opposite directions.'],
+ ['Night Watch','Cat eyes glance from side to side as their pupils open and contract.'],
+ ['Eye Wall','Five eyes follow a moving target and pass a wink down the line.']
 ];
 const categories=[
  ['Originals',[0,1,2,3,4,5,56,6,7,8,9,10]],
- ['Premiere',[11,12,13,14,15,16,17,18,19,20,58,59,60,61,62]],
+ ['Premiere',[11,12,13,14,15,16,17,18,19,20,58,59,60,61,62,63,64,65,66,67,68]],
  ['3D',[11,12,13,14,16,17,21,22,23,24,36,39,40,58,59,60,61,62]],
- ['Characters',[15,19,25,26,27,28,29,30,31,32,33,34,60,61,62]],
+ ['Characters',[15,19,25,26,27,28,29,30,31,32,33,34,60,61,62,66,67]],
+ ['Motors',[63,64,65]],
+ ['Eyes',[68,69,70,71]],
  ['Effects',[18,20,35,36,37,38,39,40,41,42,58,59]],
  ['Interludes',[43,44,45,46,47,48,49,50]],
  ['MACSBOOST',[24,51,52,53,54,55]]
@@ -572,6 +583,238 @@ function swimmer(t,p,line,depth,gold){
   }
  }
 }
+// Side elevations span both rows. Wheel centres are three cells apart so
+// both moving rims can share the same character patterns during a pass.
+const vehicleBodies=[
+ ['        #######',
+  '      ###  #  ##',
+  '     ##    #   ##',
+  '     #     #    ##',
+  '    ##     #     ##',
+  '    #      #      #',
+  '    ################',
+  '##########################',
+  '##########################',
+  '##########################',
+  '##########################'],
+ ['          ##',
+  '        ##  ##',
+  '      ###     ##',
+  '    ###  #      ##',
+  '    ###  #        ##',
+  '    ######         #',
+  '    ################',
+  ' #########################',
+  ' #########################',
+  ' #########################'],
+ ['        ###',
+  '####    ###  ###',
+  '####   #### ## ##',
+  ' ##    #### ##',
+  ' ##   ##### ###',
+  ' ##   ###########',
+  ' ##  ############',
+  ' #########################',
+  ' #########################',
+  ' #########################',
+  '                         #',
+  ' #########################']
+];
+function vehicleShow(id,t,p,line,text,depth){
+ const racer=id===65,truck=id===64,body=vehicleBodies[id-63];
+ const a=t*tau/12,travel=racer?sin(3*a-.6):truck?sin(2*a+.4):sin(a);
+ const x=round(37+(16+8*depth)*travel);
+ // The two road planes drift at different rates. All roadside details
+ // use ROM glyphs, leaving the programmable characters for the cars.
+ const road=(racer?80:truck?50:30)*t+(racer?6:3)*sin(4*a);
+ for(let i=0;i<20;i++){
+  const mark=i+floor(road/5),sky=i+floor(road*depth/16);
+  if(i*5+4>=x-1&&i*5<=x+26)continue;
+  if(mark%4===0)text(i,1,'_');
+  if(racer){
+   if(mark%9===1||mark%9===2)text(i,0,'-')
+  }else if(truck){
+   if(sky%9===1)text(i,0,'+');
+   if(sky%9===6)text(i,0,"'")
+  }else if(sky%9===0||sky%9===1)text(i,0,sky%9===0?'/':String.fromCharCode(92))
+ }
+ const big=truck||racer,cy=big?10:10.5,phase=(road+x)*Math.PI/(big?10:9);
+ body.forEach((row,y)=>{
+  for(let u=0;u<row.length;u++)if(row[u]==='#')p(x+u,y)
+ });
+ for(const wx of [x+5,x+20]){
+  for(let i=-4;i<=4;i++)for(let y=7;y<=13;y++){
+   const r=i*i+(y-cy)**2;
+   if(r<=(truck?16:racer?17:13))p(wx+i,y,+(r<=(big?11:8)&&r>(big?4:2.75)))
+  }
+  for(const sign of [-1,1])p(wx+sign*1.3*cos(phase),cy+sign*1.3*sin(phase));
+  p(wx,cy)
+ }
+}
+
+// Each pose gives knee or hock offset, then hoof offset. The front feet
+// reach first and fold under the chest as the hindquarters drive forward.
+const horseFore=[[3,9,5,10],[2,10,4,13],[0,11,1,13],[-2,10,-3,13],
+ [0,10,-3,11],[2,9,-1,10],[3,8,2,11],[3,8,5,9]];
+const horseHind=[[-3,9,-5,10],[-2,10,-4,12],[-1,10,-1,11],[0,10,3,11],
+ [1,11,4,13],[-1,11,1,13],[-2,10,-3,13],[-3,9,-5,11]];
+function gallopingHorse(t,p,line,text,depth){
+ const g=t*2,phase=tau*g,x=round(49+26*sin(t*tau/12)),stride=.52+.21*depth;
+ const drop=round(.48-.53*cos(phase)),nod=round(.45+.52*sin(phase-.8));
+ for(let i=0;i<20;i++){
+  if(abs(i*5+2-x)<13)continue;
+  const post=(i+floor(g*5.5))%12;
+  if(post===0||post===5||post===6)text(i,1,'_');
+  if(post===3)text(i,1,'.')
+ }
+ function leg(front,lag){
+  const cycle=front?horseFore:horseHind,h=frac(g+lag)*8,j=floor(h),f=frac(h);
+  const [k,ky,u,uy]=cycle[j].map((v,i)=>v+(cycle[(j+1)%8][i]-v)*f);
+  // The lower silhouette fits four 5-dot columns at every alignment.
+  // Five columns stay available above for the flowing tail and muzzle.
+  const root=x+(front?3:-3),joint=root+k*stride,hoof=root+u*stride;
+  line(root-1,6+drop,joint,ky);line(root+1,6+drop,joint,ky);
+  line(joint,ky,hoof,uy);p(hoof+1,uy)
+ }
+ for(const front of [true,false]){leg(front,.155);leg(front,0)}
+ for(let j=0;j<6;j++){
+  const y=4+drop-.12*j+min(1,j*.4)*1.35*sin(phase-.55*j);
+  line(x-5-j,y,x-5-j,min(y+2-.18*j,6.3))
+ }
+ // Barrel, croup, withers and arched neck. Keep the eye on the first row.
+ for(let i=-6;i<=5;i++){
+  const top=abs(i)<3?5:4,base=i===-6||i===5?6:7;
+  line(x+i,top+drop,x+i,base+drop)
+ }
+ for(let i=0;i<6;i++)line(x+1+i,5+drop,x+6+i*.25,1+nod);
+ for(let i=0;i<3;i++)line(x+5,1+i+nod,x+1.6+sin(phase+i),1+i+nod);
+ const h=x+6;
+ p(h-1,nod);p(h+1,nod);
+ line(h-1,nod+1,h+2,nod+1);line(h-2,nod+2,h+3,nod+2);
+ line(h-1,nod+3,h+4,nod+3);line(h+2,nod+4,h+4,nod+4);
+ p(h+1,nod+2,0)
+}
+function dancingBaby(t,p,line,text,depth){
+ // Eight counts at 120 BPM. Side steps, disco points, hand waves and kicks.
+ const n=t*2,step=floor(n)%8,s=sin(Math.PI*n),bounce=sin(Math.PI*frac(n))**2;
+ const power=.4+.6*depth,side=step%2?1:-1,groove=sin(t*tau/8);
+ const x=round(49.5+11*groove*power),hip=x+round(1.5*power*s);
+ const face=x-round(s*power),turn=round(s*.64),blink=frac(n/4)>.946;
+ const dot=(a,b,v=1)=>p(face+a,b,v);
+ // Leave a bright row between eyes and mouth, even on the open smile.
+ for(const [j,w] of [1,3,4,5,4,4,3].entries())line(face-w,j,face+w,j);
+ dot(0,0,0);dot(-2,0);
+ for(const k of [-1,1]){
+  dot(2*k+turn,2,0);if(blink)dot(2*k+turn+k,2,0);
+  dot(k+turn,5,0);dot(2*k+turn,4,0)
+ }
+ dot(turn,5,0);if(bounce<.43)line(face+turn-1,4,face+turn+1,4,0);
+ // A romper with a bib. Feet plant on alternate beats.
+ for(let j=0;j<4;j++){
+  const center=round(x+(hip-x)*j/3);
+  line(center-2,j+7,center+2,j+7)
+ }
+ p(x,8,0);p(hip,10,0);
+ for(const k of [-1,1]){
+  const reach=k===side,bend=reach?bounce:0,kick=step>=6?bend:0;
+  const ankle=hip+k*(2+power*(bend+2*kick)),foot=13-(1.25*bend+kick)*power;
+  line(hip+k,10,ankle,foot);line(hip+k*2,10,ankle+k,foot);line(ankle,foot,ankle+k,foot);
+  const lift=step<2?-.5+.65*bend:step<4?(reach?bounce:-.2):step<6?bounce:.3+.35*bend;
+  const elbow=x+k*(4+.7*power),ey=8-1.8*lift;
+  const hand=x+k*(5+min(1,power)*(2.1+lift)),hy=8-5*lift*power;
+  line(x+2*k,7,elbow,ey);line(x+2*k,8,elbow,ey);
+  line(elbow,ey,hand,hy);line(hand,hy,hand,hy-1);p(hand-k,hy);
+  if((step===2||step===3)&&reach)p(hand+k,hy-2)
+ }
+ // Reuse the same note on both sides, leaving glyphs for the dancer.
+ const row=step%2;
+ for(const j of [0,1]){
+  const col=j?16:3,u=5*col+1,v=(j^row)*7;
+  line(u+2,v,u+2,v+4);line(u+2,v,u+3,v+1);
+  line(u,v+4,u+2,v+4);line(u,v+5,u+1,v+5);
+  text(j?18:1,row^j,bounce>.7?'+':'.')
+ }
+}
+
+// Live gaze uses the glass as its coordinate frame. A point above or below
+// the preview still works, and a stationary mouse holds its last target.
+let gaze=null;
+function aimEyes(event){
+ if(mode!==68||renderOnly||event.clientX==null||event.isPrimary===false)return;
+ const glass=$('glass'),r=glass.getBoundingClientRect();
+ if(!r.width||!r.height)return;
+ const x=clamp(2*(event.clientX-r.left)/r.width-1,-1,1);
+ const y=clamp(2*(event.clientY-r.top)/r.height-1,-1,1);
+ const at=performance.now();
+ if(!gaze)gaze={x:0,y:0,last:at-32};
+ Object.assign(gaze,{tx:x,ty:y,at,release:Infinity})
+}
+function cursorTarget(t,now){
+ if(gaze&&now>gaze.release)gaze=null;
+ if(!gaze||offlineStamp!==null)return [sin(1.43*t+.52*sin(3.1*t)),.93*sin(2.24*t)];
+ // Time-based easing keeps the same response on slow serial connections.
+ const a=now-gaze.at>250?1:1-Math.exp(-max(0,now-gaze.last)/53);
+ gaze.last=now;
+ gaze.x+=a*(gaze.tx-gaze.x);gaze.y+=a*(gaze.ty-gaze.y);
+ return [gaze.x,gaze.y]
+}
+function eyeShow(id,t,p,amount,now){
+ // All pupils draw through the eyelid mask. Cursor Eyes and Night Watch
+ // reuse an identical 4 × 2 tile grid twice, leaving a free slot for updates.
+ const blink=(time,period)=>clamp(abs(frac(time/period)-.5)*period/.14);
+ const range=v=>clamp(v*amount,-1,1);
+ function eye(left,width,x,y,open,kind,iris=1){
+  const rx=width/2,ry=.85+6.25*open;
+  const roundEye=kind==='roll',slit=kind==='slit',small=width===10;
+  const px=roundEye?9.5+2.5*x:round(rx-.5+(small?2.1:5.5)*x);
+  const py=roundEye?6.5+4*y:round(6.5+3.1*y);
+  for(let i=0;i<width;i++){
+   const u=(i+.5-rx)/rx;
+   const height=roundEye&&abs(u)<.5?7:ry*(slit?1-u*u:Math.sqrt(1-u*u));
+   for(let j=0;j<14;j++){
+    const v=abs(j-6.5);
+    if(v>height)continue;
+    const a=i-px,b=j-py,d=a*a+b*b;
+    let lit;
+    if(open<.14)lit=true;
+    else if(roundEye){
+     lit=abs(u)<.5?(v>5.25||d<=5.5&&d>.5):u*u+(v/ry)**2>.64
+    }else if(slit){
+     lit=abs(a)>iris*max(0,1-b*b/34)||a===-1&&b===-2
+    }else{
+     lit=u*u+(v/7.1)**2>.81||d>(small?4.5:10.5)||(a===-1||a===0&&!small)&&b===-1
+    }
+    if(lit)p(left+i,j)
+   }
+  }
+ }
+ if(id===68){
+  const [x,y]=cursorTarget(t,now),open=gaze&&offlineStamp===null&&now-gaze.at<800?1:blink(t+1,5.8);
+  const f=1/max(1,hypot(range(x),range(y)));
+  for(const left of [20,60])eye(left,20,range(x)*f,range(y)*f,open,'follow')
+ }else if(id===69){
+  // The pupils roll on opposing tracks. Each crosses the middle seam
+  // only once it fits in a single column, keeping both rings exact.
+  const a=3.7*t+1.2*sin(2.1*t),dx=clamp(1.55*sin(a),-1,1);
+  const dy=clamp(1.2*cos(a),-1,1)*(.72+.16*amount);
+  for(const k of [-1,1])eye(k<0?20:60,20,k*dx,dy,1,'roll')
+ }else if(id===70){
+  const aim=range(Math.tanh(3.6*sin(t*1.3))*.96),pupil=1.6+1.25*cos(t*2.4);
+  const open=(.67+.33*sin(1.55*t))*blink(t,4.3)*clamp(t*4,.1,1);
+  for(const left of [15,65])eye(left,20,aim,.24*sin(t*1.9),open,'slit',pupil)
+ }else{
+  // Two four-tile poses ripple across five pairs of character columns.
+  // No pose is ever changed in place, even in the middle of a wink.
+  const z=frac(t/3.6)*2,step=floor(z),at=floor(frac(z)*5);
+  for(let k=0;k<5;k++){
+   const index=step?4-k:k,active=index===at,sign=step?-1:1;
+   const x=active?range(sign*(2*frac(z*5)-1)):range(.88*sin(2.7*t));
+   const y=active?range(.8*cos(3*t)):range(.75*sin(t*3.1));
+   eye(5+k*20,10,x,y,active?blink(frac(z*5),1):1,'wall')
+  }
+ }
+}
+
 function renderShow(id,t,pix,cells){
  const energy=soundLevels(t),bass=(energy[0]+energy[1]+energy[2])/3,vol=energy.reduce((a,b)=>a+b,0)/20;
  const now=offlineStamp??performance.now(),age=(now-activeAt)/1000,beat=sin(t*7),cx=49.5,cy=6.5;
@@ -625,6 +868,10 @@ function renderShow(id,t,pix,cells){
  else if(id===59)depthBounce(t,p,line,text,option(id,'depth')/100);
  else if(id===60)dolphin(t,p,line,text,option(id,'depth')/100);
  else if(id===61||id===62)swimmer(t,p,line,option(id,'depth')/100,id===62);
+ else if(id>=63&&id<=65)vehicleShow(id,t,p,line,text,option(id,'depth')/100);
+ else if(id===66)gallopingHorse(t,p,line,text,option(id,'depth')/100);
+ else if(id===67)dancingBaby(t,p,line,text,option(id,'depth')/100);
+ else if(id>=68&&id<=71)eyeShow(id,t,p,option(id,'depth')/100,now);
  else if(id===11){
   for(let i=0;i<64;i++){
    const a=i*2.399,z=1-frac(t*.48+rand(i)),r=1/(z+.05)-.94;
@@ -1002,7 +1249,8 @@ function syncTune(id){
  clearFeedback();
  if(editable)showWord(wordFor(id));
  $('depthLabel').hidden=!depth;
- $('depthName').textContent=id===58?'Orbit depth':id===59?'Court depth':id>=60?'Swim depth':'Perspective';
+ $('depthName').textContent=['Orbit depth','Court depth','Swim depth','Swim depth','Swim depth',
+  'Road depth','Road depth','Road depth','Stride','Dance moves','Sensitivity','Spin height','Gaze range','Gaze range'][id-58]||'Perspective';
  $('speedLabel').textContent=id===56?'Flip speed':id===5?'Digit roll':id===6?'Demo speed':'Speed';
  $('tempo').min=id===5?100:id===56?60:25;
  for(const k of Object.keys(defaults))$(k).value=option(id,k);
@@ -1024,6 +1272,9 @@ let transition=null;
 const clipSeconds=[5.9,3.95,3.95,5.95,3.8,2.95,5.95,3.95];
 function choose(i){
  transition=null;crawl=null;
+ if(i!==68||mode!==68)gaze=null;
+ $('glass').style.touchAction=i===68?'none':'';
+ $('glass').style.cursor=i===68?'crosshair':'';
  if(i===4||i===57)$('auto').checked=false;
  if(i===6){resetPeaks();$('sound').open=true}
  if(i===8)$('radar').open=true;
@@ -1032,7 +1283,7 @@ function choose(i){
  if(!categories[category][1].includes(i))showGroup(categories.findIndex(g=>g[1].includes(i)))
 }
 categories.forEach(([name],j)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>showGroup(j);$('categories').append(b)});
-names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.style.order=i===56?5:i;b.onclick=()=>{choose(i);paused=false;$('pause').textContent='Pause';if(!checks.get(i)?.checked)$('auto').checked=false};$('modes').append(b)});
+names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.style.order=i===56?5:i;b.onclick=()=>{choose(i);paused=false;$('pause').textContent='Pause';if(i===68||!checks.get(i)?.checked)$('auto').checked=false};$('modes').append(b)});
 showGroup(1);choose(12);
 const order=[5,9,10,6,7,8,0,1,2,3,...shows.map((_,i)=>11+i).filter(i=>i!==57)],checks=new Map();
 function playGroup(all){
@@ -1048,8 +1299,16 @@ function step(dir){
 $('back').onclick=()=>step(-1);$('forward').onclick=()=>step(1);
 for(const event of ['pointermove','pointerdown','keydown'])window.addEventListener(event,e=>{
  activeAt=performance.now();
+ aimEyes(e);
  if(e.clientX!=null)pointer={x:clamp(2*e.clientX/window.innerWidth-1,-1,1),y:clamp(2*e.clientY/window.innerHeight-1,-1,1),at:activeAt}
 });
+document.addEventListener('pointerleave',event=>{
+ // A touchscreen fires pointerleave as soon as the finger lifts.
+ if(event.pointerType==='touch'&&gaze)gaze.release=performance.now()+3000;
+ else gaze=null
+});
+window.addEventListener('blur',()=>{gaze=null});
+window.addEventListener('pointercancel',()=>{gaze=null});
 for(const i of order){
  const label=document.createElement('label'),box=document.createElement('input');
  box.type='checkbox';box.checked=i<43||i>=51;label.append(box,' '+names[i]);$('queue').append(label);checks.set(i,box)

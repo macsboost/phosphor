@@ -131,6 +131,17 @@ Bridge 1.3.1 adds Shark (61) and Goldfish (62). Both use ordinary scene markers 
 
 Other values are reserved. The first frame must initialize the display, including any custom glyphs, so playback can start from an unknown state. Commands after a clock or feed must initialize their own glyphs as well. At EOF the player returns to the first record. The board stores a separate four-byte CRC trailer for validation on cold boot. Do not include this trailer in the upload.
 
+Bridge 1.3.2 adds nine scenes. Each uses normal PFP1 markers and timed UART frames. The motion control uses `settings["<id>"].depth` from 0 to 175 with a default of 100. A saved Cursor Eyes clip uses the automatic gaze path. During live playback the browser renders the pointer locally and sends the same display packets as other scenes.
+
+| IDs | Scenes in order | Motion control |
+| --- | --- | --- |
+| 63–65 | Cruiser, Cybertruck, Race Car | Road depth |
+| 66 | Horse | Stride |
+| 67 | Dancing Baby | Dance moves |
+| 68 | Cursor Eyes | Sensitivity |
+| 69 | Googly Eyes | Spin height |
+| 70–71 | Night Watch, Eye Wall | Gaze range |
+
 ## Wi-Fi firmware updates (bridge 1.3.0)
 
 For the original 1.0.0–1.2.0 releases, use [Keep settings over USB](https://macsboost.github.io/phosphor/install.html?upgrade) once to install the update mechanism. Fresh installation erases the existing configuration and playlist. The [bridge guide](bridge/README.md#upgrading-a-saved-show) covers backup and recovery.

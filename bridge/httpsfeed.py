@@ -184,7 +184,7 @@ async def _read(ip, host, path, consume, ctx):
     reader, writer = await asyncio.open_connection(ip, 443, ssl=ctx, server_hostname=host)
     try:
         request = ('GET ' + path + ' HTTP/1.1\r\nHost: ' + host +
-                   '\r\nUser-Agent: Phosphor-VFD/3.4\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n')
+                   '\r\nUser-Agent: Phosphor-VFD/3.5\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n')
         writer.write(request.encode())
         await writer.drain()
         limit = 192 * 1024 if host == "macsboost.github.io" else _BODY_LIMIT

@@ -129,7 +129,8 @@ function simulator(id,w,h){
   const output={family:d.id,geometry,baud:d.baud,framing:d.formats[0]};
   const prefs={customGlyphs:true,msg:'HERE COMES THE SUN',duration:1,rate:10,speed:16,cuts:false};
   const records=[];
-  await app.renderPlaylist({queue:[12,24,1,3,61,62],prefs,output},(ms,data)=>{if(data.length)records.push(data)});
+  const queue=[12,24,1,3,61,62,63,64,65,66,67,68,69,70,71];
+  await app.renderPlaylist({queue,prefs,output},(ms,data)=>{if(data.length)records.push(data)});
   const initial=loads;
   for(let lap=0;lap<2;lap++)for(const bytes of records)check(bytes);
   assert(loads>initial)

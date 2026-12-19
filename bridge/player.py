@@ -60,7 +60,7 @@ def _header(f):
 
 def _valid_scene(scene):
     # Text board (57) is live-only. Use the same limits for the queue and markers.
-    return type(scene) is int and 0 <= scene <= 62 and scene != 57
+    return type(scene) is int and 0 <= scene <= 71 and scene != 57
 
 
 def _metadata(raw):

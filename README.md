@@ -1,4 +1,4 @@
-# Phosphor 3.4
+# Phosphor 3.5
 
 [Open the controller](https://macsboost.github.io/phosphor/) · [Upgrade an ESP32](bridge/README.md#upgrading-a-saved-show) · [Fresh install](https://macsboost.github.io/phosphor/install.html) · [VFD/IP v1 specification](PROTOCOL.md)
 
@@ -54,7 +54,7 @@ The Wi-Fi updater downloads the Phosphor application and controller directly fro
 
 ## Play automatically on power-up
 
-1. Use **bridge 1.3.1** or newer for all features in this release. Finish USB setup for a new board or [upgrade an existing one](#update-an-existing-esp32).
+1. Use **bridge 1.3.2** or newer for all features in this release. Finish USB setup for a new board or [upgrade an existing one](#update-an-existing-esp32).
 2. On the ESP32’s controller page, open **Display & connection** and verify the display model, IEE suffix if applicable, baud, framing and row order. Check the scenes you want in **Playlist & display**.
 3. For live tickers, select **Weather** or **News** in the playlist and enable **Live feeds** in **Weather, news & scrolling**. Enter the forecast coordinates, city label and units. Choose a news source. The board only fetches selected feeds.
 4. Under **Standalone playback**, set the Wi-Fi status options and click **Save to ESP32**. Wait for confirmation, then close the browser. The show starts immediately and restarts at power-up. Ordinary scenes play even if Wi-Fi is down.
@@ -84,22 +84,46 @@ The ESP32 needs internet access and an accurate clock for HTTPS. After a power l
 
 If an update fails, **CACHE** marks the last good data. The board retries after a minute when connected. Its in-memory cache expires after 30 minutes and clears on power loss. With no usable data the ticker shows its status. Unchecking **Live feeds** and saving stops the requests. Uncheck **Weather** and **News** too if you want to skip those slots entirely. See [feed diagnostics](bridge/README.md#feed-diagnostics) for network requirements and recovery.
 
-## Playing Phosphor 3.4
+## Playing Phosphor 3.5
 
-Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all fifteen featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
+Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all 21 featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
-There are 63 selectable modes. The playlist can include 61 scenes, including eight interludes. Text board and Dot test stay manual. Some scenes appear in more than one group.
+There are 72 selectable modes. The playlist can include 70 scenes, including eight interludes. Text board and Dot test stay manual. Some scenes appear in more than one group.
 
 | Collection | Scenes |
 | --- | --- |
-| Premiere | Warp Drive, Vector Cube, Double Helix, Night Drive, PHOS, Turbo, Orbit, Liquid, Invasion, Afterburner, Nuclear Orbit, Depth Bounce, Dolphin, Shark, Goldfish |
+| Premiere | Warp Drive, Vector Cube, Double Helix, Night Drive, PHOS, Turbo, Orbit, Liquid, Invasion, Afterburner, Nuclear Orbit, Depth Bounce, Dolphin, Shark, Goldfish, Cruiser, Cybertruck, Race Car, Horse, Dancing Baby, Cursor Eyes |
+| Motors | Cruiser, Cybertruck, Race Car |
+| Eyes | Cursor Eyes, Googly Eyes, Night Watch, Eye Wall |
 | Additional 3D scenes | Hyperspace, Torus, Terrain, MACSBOOST, Sound City, Wormhole, Chessboard |
 | MACSBOOST | MACSBOOST, Barrel Roll, Domino, Swing Doors, Ripple, Vortex |
-| Additional characters | Shades, Robot, Reef, Rocket, Skull, Visitor, Dino, Pulse, Saucer, Cat |
+| Additional characters | Shades, Robot, Reef, Rocket, Skull, Visitor, Dino, Pulse, Saucer, Cat, Horse, Dancing Baby |
 | Additional effects | Plasma, Digital Rain, Radar, Scatter, Scope |
 | Interludes | Jet Banner, Heat Theft, Clockwork, Lunch Break, Bass Ball, Storm Front, Burnout, World Report |
 
-### New in 3.4
+### New in 3.5
+
+All nine scenes use the full two-row canvas on a 20 × 2 display. Each has its own speed, brightness cap, playlist time and motion control.
+
+#### Motors and Characters
+
+Choose **Motors** for a mountain drive in **Cruiser**, a starry night with **Cybertruck**, or a fast pass in **Race Car**. Adjust **Road depth** to change the length of the pass and the motion of the scenery. Under **Characters**, try **Horse** with its adjustable galloping stride and **Dancing Baby** with eight counts of steps, points, waves and kicks.
+
+![Simulated 20 × 2 output for Cruiser, Cybertruck, Race Car, Horse and Dancing Baby, from top to bottom](Phosphor-motion.gif)
+
+#### Eyes
+
+Select **Eyes → Cursor Eyes**. Move the mouse inside the page, or drag a finger across the preview. The center of the display is straight ahead. Adjust **Sensitivity** to change how far the pupils move. A mouse holds the gaze until it leaves the page. Lifting a finger holds it for three seconds. Choosing this scene directly turns off playlist rotation so you can keep using it.
+
+To control a physical VFD, use **Connect** over Web Serial or **Go live** on the ESP32 controller. Only the resulting display commands travel to the device. When there is no pointer, the eyes track a moving target automatically. The same motion plays in a saved ESP32 show with the browser closed.
+
+**Googly Eyes** rolls the pupils in opposite directions. **Night Watch** scans with catlike slit pupils. **Eye Wall** passes a wink along five eyes.
+
+![Simulated 20 × 2 output for Cursor Eyes, Googly Eyes, Night Watch and Eye Wall, from top to bottom](Phosphor-eyes.gif)
+
+For standalone playback, [update the ESP32](#update-an-existing-esp32) to bridge 1.3.2. Choose **Load settings** to keep your current selections, add the scenes under **Playlist & display**, then select **Save to ESP32**.
+
+### Scenes added in 3.4
 
 **Shark** cruises past with a tall dorsal fin and a sweeping tail, then turns toward the viewer and snaps its jaws. **Goldfish** darts forward, coasts and releases bubbles while its split tail fans out. Each scene takes 12 seconds for a full lap at normal speed.
 
@@ -133,7 +157,7 @@ The preview uses the glyphs selected by the IEE renderer, sampled at 20 fps. Act
 
 **Playback** saves group selections in this browser. Play this group replaces the saved queue. All scenes excludes Dot test and Text board. Animated transitions add short sequences before the clock, news, weather, spectrum and marquee. Disable transitions to use direct cuts. The interludes can also be selected independently. News and weather animations use available data and fall back to marquee text or generic labels while data is unavailable.
 
-**IEE rendering** uses perspective projection, face culling for the cube, a depth buffer for the torus, spherical mapping with stylized coastlines, particle motion, sprite mirroring and repeated masks. The preview has 100 × 14 addressable dots across two rows with physical gaps. The animation pack starts with eight custom slots, or nine for the three new scenes, shares repeated patterns, and allocates detail where it reduces dot error most. Dense images are simplified. If a slot conflict would require temporarily blanking a cell, the renderer retries the frame at lower detail before sending bytes. Actual refresh rate depends on the scene and serial bandwidth. The controller has no frame synchronization or serial readback.
+**IEE rendering** uses perspective projection, face culling for the cube, a depth buffer for the torus, spherical mapping with stylized coastlines, particle motion, sprite mirroring and repeated masks. The preview has 100 × 14 addressable dots across two rows with physical gaps. The animation pack starts with eight custom slots, or nine for scenes 58–71, shares repeated patterns, and allocates detail where it reduces dot error most. Dense images are simplified. If a slot conflict would require temporarily blanking a cell, the renderer retries the frame at lower detail before sending bytes. Actual refresh rate depends on the scene and serial bandwidth. The controller has no frame synchronization or serial readback.
 
 The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The new drivers and bridge have been tested in software only. Physical boards and panel variants need on-device verification.
 
@@ -178,6 +202,7 @@ node glyphs.test.cjs
 node output.test.cjs
 node render.test.cjs
 node scenes.test.cjs
+node cursor.test.cjs
 node migrate.test.mjs
 python -m pip install -r bridge/requirements.txt
 python -m unittest discover -s bridge
