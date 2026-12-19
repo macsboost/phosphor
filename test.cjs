@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert');
-const items={},window={addEventListener(){}},document={addEventListener(){},getElementById:id=>items[id]??={children:[],append(){},style:{},getContext(){},checked:false,value:'TEST'},createElement:()=>({append(){},getContext(){}})};
+const items={},window={addEventListener(){}},document={addEventListener(){},getElementById:id=>items[id]??={children:[],append(){},style:{},getContext(){},checked:false,value:'TEST'},createElement:()=>({style:{},append(){},getContext(){}})};
 function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {flightPose,spectrumEdges,peaks,hold,mockAudio:bins=>{edges=spectrumEdges(48000,8192);data=bins;fft=bins?{getByteFrequencyData(){}}:null},compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,rom,romCode,romDots,tileAt,wideStrip,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
 let app=load('Phosphor.html');
 // Regression for the row jumps in the DAVES GARAGE / MACSBOOST recording.
@@ -236,6 +236,40 @@ if(fps===30){
  app.choose(55);assert.equal($('secondInput').value,'');
  app.choose(41);assert.equal($('wordInput').value,'MACSBOOST');
  for(const id of [24,51,52,53,54,55]){app.choose(id);$('resetTune').onclick()}
+ for(const cascade of [false,true]){
+  app.choose(56);$('cascade').checked=cascade;$('cascade').onchange();
+  for(const [hr,min,sec] of [[12,34,56],[12,35,0],[13,0,0],[20,0,0],[0,0,0],[10,0,0],[6,0,0],[23,59,59]]){
+   const at=ms=>app.scene(56,0,new Date(2026,0,1,hr,min,sec,ms));
+   assert.deepEqual(at(0).pixels,at(-1).pixels);
+   assert.deepEqual(at(950).pixels,at(999).pixels);
+   for(let ms=0;ms<1000;ms+=20){
+    global.where=['flip clock',profile,cascade,hr,min,sec,ms];
+    const frame=at(ms),r=app.compile(frame);
+    assert(r.n<=9);assert.equal(frame.reduced,0);decode(r.out);assert.deepEqual(screen,r.cells);
+    for(let i=0;i<40;i++){
+     const bits=screen[i]>=246?mem[screen[i]]:app.romDots[screen[i]];
+     for(let j=0;j<35;j++)assert.equal(+bits[j],frame.pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5])
+    }
+   }
+  }
+  app.choose(24);$('axis').value='vertical';$('axis').onchange();
+  $('cascade').checked=cascade;$('cascade').onchange();
+  for(const [front,rear] of [['DAVES GARAGE','MACSBOOST'],['1234567890abcdefghij','ABCDEFGHIJKLMNOPQRST'],['X','Y']]){
+   $('wordInput').value=front;$('wordInput').oninput();
+   $('secondInput').value=rear;$('secondInput').oninput();
+   for(let j=0;j<=192;j++){
+    global.where=['vertical',profile,cascade,front,j];
+    const frame=app.scene(24,j/30),r=app.compile(frame);decode(r.out);assert.deepEqual(screen,r.cells);
+    assert(r.n<=8);if(cascade)assert.equal(frame.reduced,0);
+    if(j%96===0){
+     const word=j===96?rear:front;
+     assert.equal(String.fromCharCode(...screen).indexOf(word),(j===96?20:0)+Math.floor((20-word.length)/2))
+    }
+   }
+  }
+  $('resetTune').onclick()
+ }
+ console.log('Flip Clock and vertical flight',profile,'passed');
  console.log('Custom text',profile,'6720 frames');
  console.log('Animation pack',profile,seen,'frames, max packet',maxBytes)
 }
