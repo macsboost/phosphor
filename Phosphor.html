@@ -20,7 +20,7 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 #applyWord:hover{background:#27564e}
 @media(max-width:400px){#tune #wordTools input{font-size:14px}#wordTools{gap:6px}#tune #applyWord{padding:4px 6px}}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.4</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.5</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
@@ -88,7 +88,7 @@ const shows=[
  ['Hyperspace','Concentric rings pass the camera.'],
  ['Torus','A rotating surface with depth testing and stippled lighting.'],
  ['Terrain','A low flight over a wireframe mountain range.'],
- ['MACSBOOST','A rotating, bouncing wordmark with perspective.'],
+ ['MACSBOOST','Fly from upper left to lower right and back. The message changes edge-on.'],
  ['Shades','The glasses drop. Wait for the grin.'],
  ['Robot','An antenna scan and a voice-driven mouth.'],
  ['Reef','A fish turns toward you and swims away.'],
@@ -179,6 +179,20 @@ const art={
  invader:['  #   #  ','   # #   ','  #####  ',' ## # ## ','#########','# ##### #','# #   # #'],
  fish:['    ##    ','#  #####  ','####### # ','##########','####### # ','#  #####  ','    ##    ']
 };
+// One reversible phase drives travel, yaw and the face swap. Project both
+// widths toward the same hinge so unequal messages meet without a jump.
+function flightPose(t,front,rear){
+ const leg=3.2,clock=t%(2*leg),along=min(clock,2*leg-clock);
+ const u=clamp((along-.6)/(leg-1.2));
+ // Cross the row gap while the sign is narrowest to conserve glyph slots.
+ const progress=(1-cos(Math.PI*clamp((u-.28)/.44)))/2;
+ const angle=Math.PI*u,right=u>=.5,word=right?rear:front;
+ const span=abs(cos(angle)),width=max(1,round(word.length*5*span));
+ const edge=round((100-100*span)/2);
+ const left=right?100-edge-width:edge;
+ return {word,right,left,width,top:round(7*progress),landed:u===0||u===1,
+  skew:(right?-1:1)*.22*sin(angle)*min(1,word.length/10)}
+}
 function renderShow(id,t,pix,cells){
  const energy=soundLevels(t),bass=(energy[0]+energy[1]+energy[2])/3,vol=energy.reduce((a,b)=>a+b,0)/20;
  const now=performance.now(),age=(now-activeAt)/1000,beat=sin(t*7),cx=49.5,cy=6.5;
@@ -335,24 +349,21 @@ function renderShow(id,t,pix,cells){
    }
   }
  }else if(id===24){
-  // Show the inside face upright once the sign passes edge-on.
-  const second=secondFor(id),angle=(1-cos(t*1.2))*1.55,reverse=second&&angle>Math.PI/2;
-  const word=reverse?second:wordFor(id),start=floor((20-word.length)/2),center=start*5+(word.length*5-1)/2;
-  const depth=option(id,'depth')/100,a=angle,scale=.78+.18*cos(2*t);
-  if(a<.45||a>2.65){text(start,abs(sin(t*2))>.7?0:1,word);return}
-  const bits=wordBits(word),dots=[];
-  let extent=0,height=0;
-  for(let x=0;x<bits.length;x++)for(let y=0;y<7;y++)if(bits[x]&(1<<y)){
-   const v=spin([(x-(bits.length-1)/2)*scale,y-3,0],.32*sin(a),reverse?a-Math.PI:a,.07*cos(t));
-   // Limit near-plane distortion on a full-width rotating sign.
-   v[2]*=min(depth,32/max(1,bits.length*.5*scale));
-   const [dx,dy]=project(v,45,46,0,0);
-   extent=max(extent,abs(dx));height=max(height,abs(dy));dots.push([dx,dy])
+  const front=wordFor(id),rear=secondFor(id)||front;
+  const {word,right,left,width,top,skew,landed}=flightPose(t,front,rear);
+  if(landed){text(right?20-word.length:0,+right,word);return}
+  // Sample the rotating face once per screen column. Keep a visible spine
+  // when both faces are edge-on, even if the central character is a space.
+  const bits=wordBits(word),k=skew*option(id,'depth')/100;
+  let visible=false;
+  for(let x=0;x<width;x++){
+   const u=(x+.5)/width;
+   const src=min(bits.length-1,floor(bits.length*u/(1+k*(1-u))));
+   const mask=width<=2?127:bits[src];
+   if(mask)visible=true;
+   for(let y=0;y<7;y++)if(mask&(1<<y))p(left+x,top+y)
   }
-  // Keep the near edge on the glass even at maximum perspective.
-  const fit=min(1,min(center,99-center)/max(1,extent),6.5/max(1,height));
-  const base=clamp(9-5*abs(sin(2*t)),height*fit,13-height*fit);
-  for(const [dx,dy] of dots)p(center+dx*fit,base+dy*fit)
+  if(!visible)line(left+floor(width/2),top,left+floor(width/2),top+6);
  }else if(id>=51&&id<=55){
   // Leave facing letters in ROM. Only transformed letters need custom slots.
   // Align both faces on one cell grid, even when the lengths differ.
