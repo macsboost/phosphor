@@ -1,12 +1,34 @@
-# Phosphor 1.7
+# Phosphor 2.0
 
 Single-file Web Serial controller for a 20 × 2 IEE VFD. Open the downloaded Phosphor.html in desktop Chrome or Edge. No package installation or build step is needed.
+
+## Playing Phosphor 2.0
+
+Open Phosphor.html in a desktop browser. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
+
+There are 51 selectable modes, including eight interludes and one calibration pattern. Some scenes appear in more than one group.
+
+| Collection | Scenes |
+| --- | --- |
+| Premiere | Warp Drive, Vector Cube, Double Helix, Night Drive, PHOS, Turbo, Orbit, Liquid, Invasion, Afterburner |
+| Additional 3D scenes | Hyperspace, Torus, Terrain, MACSBOOST, Sound City, Wormhole, Chessboard |
+| Additional characters | Shades, Robot, Reef, Rocket, Skull, Visitor, Dino, Pulse, Saucer, Cat |
+| Additional effects | Plasma, Digital Rain, Radar, Scatter, Scope |
+| Interludes | Jet Banner, Heat Theft, Clockwork, Lunch Break, Bass Ball, Storm Front, Burnout, World Report |
+
+**PHOS** follows the pointer within the page, tracks a ball, watches a snippet of the marquee and falls asleep after 45 seconds without page input. Move or click to wake him. He responds to active audio and available weather or feed errors. This is a local animation with scripted behavior. Select PHOS manually with Playlist off to see the entire routine.
+
+**Audio** uses the Spectrum audio controls. Open Spectrum • audio input and choose a microphone or shared sound. After starting capture, return to your preferred scene. Turbo, Afterburner, Robot, PHOS, Sound City, Bass Ball and Scope use live sound when available. A demo drives effects without an input.
+
+**Playback** saves group selections in this browser. Play this group replaces the saved queue. All scenes selects every mode except Dot test. Animated transitions add short sequences before the clock, news, weather, spectrum and marquee. Disable transitions to use direct cuts. The interludes can also be selected independently. News and weather animations use available data and fall back to marquee text or generic labels while data is unavailable.
+
+**Rendering** uses perspective projection, face culling for the cube, a depth buffer for the torus, spherical mapping with stylized coastlines, particle motion, sprite mirroring and repeated masks. The preview has 100 × 14 addressable dots across two rows with physical gaps. The animation pack starts with eight custom slots, shares repeated patterns, and allocates detail where it reduces dot error most. Dense images are simplified. If a slot conflict would require temporarily blanking a cell, the renderer retries the frame at lower detail before sending bytes. Actual refresh rate depends on the scene and serial bandwidth. The controller has no frame synchronization or serial readback.
 
 ## Connect
 
 Use the same profile that worked in 1.2. For a new display, confirm IEE native mode, European font, 19200 baud and 8N1. Select Dot test and check the diagonal before trying animation. Keep the page visible and close other applications using the COM port. The browser asks you to choose the port. There is no serial readback.
 
-The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 1.3 scenes and brightness commands have been tested in software only.
+The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 2.0 animation pack and brightness commands have been tested in software only.
 
 ## Tickers
 
