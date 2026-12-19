@@ -3,7 +3,7 @@
 body{background:#101517;color:#e7edea;font:16px/1.5 system-ui;margin:7vh auto;width:min(92%,960px)}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{letter-spacing:-2px;font-size:36px;margin:0}small,output,b{font:13px monospace;letter-spacing:1px;color:#89eed7}canvas{width:100%;display:block;filter:drop-shadow(0 0 5px #00ffbe66)}article{background:#041414;border:9px solid #30383a;border-radius:16px;box-shadow:inset 0 4px 20px black,0 10px 30px #0005;padding:4% 3%;margin:22px 0}button,select,input{padding:11px;background:#20292c;color:inherit;border:1px solid #455155;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button,select{cursor:pointer}button.active,button:hover{color:#101517;background:#8df5d9}input[type=text]{width:100%;margin:8px 0 18px}p,label,details{color:#aebfc2;font-size:14px}details{border-top:1px solid #394348;margin-top:22px;padding-top:16px}summary{cursor:pointer;color:white}output{display:block;margin:16px 0}a{color:#8df5d9}
 body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-color:#77edd2;vertical-align:middle}details section{margin:14px 0;gap:16px}summary{font-weight:600}section.strip{margin-top:18px}#queue label{color:#ceeee7}button:disabled{opacity:.5}#modes button{font-size:14px;padding:9px 12px}#level{min-width:72px}#glass{transition:opacity .25s}
 </style>
-<header><h1>Phosphor <small>1.3</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
+<header><h1>Phosphor <small>1.4</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
 <article><canvas id="glass" width="1200" height="170"></canvas></article>
 <section id="modes"></section><p id="desc"></p>
 <label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
@@ -18,6 +18,13 @@ body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-
 <section><label>Brightness <input type="range" min="1" max="8" id="light" value="8"></label><b id="level"></b><label><input type="checkbox" id="dim"> Night mode</label><label>From <input type="time" id="from" value="22:00"></label><label>Until <input type="time" id="until" value="07:00"></label><label>Night brightness <input type="range" min="1" max="8" id="night" value="2"></label></section>
 <p>Local PC time • 1 is dimmest, 8 is brightest. The hardware brightness limit still applies.</p>
 </details>
+<details id="tickerPanel"><summary>Weather, news &amp; scrolling</summary>
+<section><label><input type="checkbox" id="online" checked> Live feeds</label><label>Pixels per second <select id="speed"><option>8</option><option>12</option><option selected>16</option><option>20</option></select></label><button id="updateFeeds">Refresh both</button></section>
+<p>Weather and News load when shown. A 45-pixel strip on the right moves one column at a time. The playlist finishes the current item before moving on. A low frame limit may slow the crawl.</p>
+<section><label>City label <input id="place" type="text" maxlength="13" value="Rock Hill SC"></label><label>Latitude <input id="wxlat" type="number" min="-90" max="90" step="any" value="34.93"></label><label>Longitude <input id="wxlon" type="number" min="-180" max="180" step="any" value="-81.03"></label><label>Units <select id="units"><option value="f">°F / mph</option><option value="c">°C / km/h</option></select></label><button id="wxloc">Use my location</button></section>
+<p>Coordinates set the forecast. The label is for display only. <a href="https://open-meteo.com/">Open-Meteo</a> receives coordinates rounded to two decimals every 10 minutes while active. Location resets to Rock Hill on reload.</p><p id="wxState">Ready</p>
+<section><label>Headlines <select id="source"><option value="us">BBC US &amp; Canada</option><option value="world">BBC World</option><option value="tech">BBC Technology</option><option value="science">BBC Science</option><option value="hn">Hacker News</option></select></label></section>
+<p>Checks every five minutes while active. BBC News via RSS2JSON or Hacker News via Algolia. CACHE means the last refresh failed.</p><p id="newsState">Ready</p></details>
 <details id="sound"><summary>Spectrum • audio input</summary>
 <p>Choose a microphone or share a tab with audio. Analysis stays on this PC. Sharing requires an audio track. Capture continues during the playlist until stopped.</p>
 <section><button id="mic">Microphone</button><button id="tab">Share audio</button><button id="mute">Stop audio</button><label>Gain <input type="range" min="0.5" max="3" step=".1" value="1.3" id="gain"></label></section><p id="audioState">Demo signal</p></details>
@@ -31,21 +38,22 @@ body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-
 const $=id=>document.getElementById(id),ctx=$('glass').getContext('2d'),A=[33,15,34,16,35,17,0,18,29,11,30,12,31,13,32,14,25,7,26,8,27,9,28,10,21,3,22,4,23,5,24,6,0,0,0,0,19,1,20,2],B=[29,20,11,2,28,19,10,1,31,22,13,4,30,21,12,3,33,24,15,6,32,23,14,5,35,26,17,8,34,25,16,7,0,0,0,0,0,27,18,9];
 function pack(s,map){let out=[0,0,0,0,0];map.forEach((n,i)=>{if(n&&s[n-1]=='1')out[i>>3]|=128>>(i%8)});return out}
 let mode=0,t=0,paused=false,ram=[],prev=[],writer,port,deadline=0,last=performance.now(),frames=0,bytes=0,start=last;
-const names=['Rally','Equalizer','Marquee','Wave','Dot test','Clock','Spectrum','Aquarium','Aircraft'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a character-stepped crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.','Local time • rolling hours and minutes with seconds at right.','Ten bands with falling peaks • select an audio source below.','Two fish swim through rising bubbles.','Nearby traffic • enable the live feed below.'];
-function choose(i){if(i===4)$('auto').checked=false;if(i===6)$('sound').open=true;if(i===8)$('radar').open=true;mode=i;t=0;$('desc').textContent=notes[i];[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j))}
+const names=['Rally','Equalizer','Marquee','Wave','Dot test','Clock','Spectrum','Aquarium','Aircraft','Weather','News'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a pixel-by-pixel crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.','Local time • rolling hours and minutes with seconds at right.','Ten bands with falling peaks • select an audio source below.','Two fish swim through rising bubbles.','Nearby traffic • enable the live feed below.','Local conditions and today’s forecast • set coordinates under Weather, news & scrolling.','Rolling headlines • choose your source under Weather, news & scrolling.'];
+let crawl=null;
+function choose(i){crawl=null;if(i===4)$('auto').checked=false;if(i===6)$('sound').open=true;if(i===8)$('radar').open=true;mode=i;t=0;$('desc').textContent=notes[i];[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j))}
 names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>choose(i);$('modes').append(b)});choose(0)
-const order=[5,6,7,8,0,1,2,3],checks=new Map();
+const order=[5,9,10,6,7,8,0,1,2,3],checks=new Map();
 for(const i of order){
  const label=document.createElement('label'),box=document.createElement('input');
  box.type='checkbox';box.checked=true;label.append(box,' '+names[i]);$('queue').append(label);checks.set(i,box)
 }
 const prefs=['msg','rate','duration','light','dim','from','until','night','gain','radius'];
 function remember(){
- try{localStorage.setItem('phosphor13',JSON.stringify({values:prefs.map(k=>$(k).type==='checkbox'?$(k).checked:$(k).value),queue:order.filter(i=>checks.get(i).checked)}))}catch{}
+ try{localStorage.setItem('phosphor13',JSON.stringify({values:prefs.map(k=>$(k).type==='checkbox'?$(k).checked:$(k).value),tickerVersion:1,queue:order.filter(i=>checks.get(i).checked)}))}catch{}
 }
 try{
  const cfg=JSON.parse(localStorage.getItem('phosphor13'));
- if(cfg){prefs.forEach((k,i)=>{$(k)[$(k).type==='checkbox'?'checked':'value']=cfg.values[i]});for(const [i,b] of checks)b.checked=cfg.queue.includes(i)}
+ if(cfg){prefs.forEach((k,i)=>{$(k)[$(k).type==='checkbox'?'checked':'value']=cfg.values[i]});for(const [i,b] of checks)b.checked=cfg.queue.includes(i)||(!cfg.tickerVersion&&i>=9)}
 }catch{}
 document.addEventListener('change',remember);
 function rotate(){
@@ -53,6 +61,7 @@ function rotate(){
  if(!$('auto').checked){$('next').textContent='Manual';return}
  if(!list.length){$('next').textContent='Select a scene below';return}
  const next=list[(list.indexOf(mode)+1)%list.length];
+ if(list.includes(mode)&&mode>=9&&crawl&&!crawl.done&&t>=+$('duration').value){$('next').textContent=names[next]+' after this item';return}
  if(!list.includes(mode)||t>=+$('duration').value){choose(next);return}
  $('next').textContent=names[next]+' in '+Math.ceil(+$('duration').value-t)+'s'
 }
@@ -187,6 +196,143 @@ function aircraft(dot,print,t){
 }
 window.addEventListener('pagehide',()=>{stopSound();stopFeed()});
 
+// Columns, bit 0 at the top. Keep the font deterministic on PC and VFD.
+const letters={
+ A:[126,9,9,9,126],B:[127,73,73,54],C:[62,65,65,34],D:[127,65,65,62],
+ E:[127,73,73,65],F:[127,9,9,1],G:[62,65,73,73,122],H:[127,8,8,127],I:[65,127,65],
+ J:[32,64,64,63],K:[127,8,20,99],L:[127,64,64,64],M:[127,2,12,2,127],
+ N:[127,4,8,16,127],O:[62,65,65,62],P:[127,9,9,6],Q:[62,65,81,33,94],
+ R:[127,9,25,102],S:[38,73,73,50],T:[1,1,127,1,1],U:[63,64,64,63],
+ V:[31,32,64,32,31],W:[63,64,56,64,63],X:[99,20,8,20,99],Y:[3,4,120,4,3],Z:[97,81,73,69,67],
+ 0:[62,65,65,62],1:[66,127,64],2:[98,81,73,70],3:[34,65,73,54],4:[24,20,18,127],
+ 5:[39,69,69,57],6:[62,73,73,50],7:[1,113,9,7],8:[54,73,73,54],9:[38,73,73,62],
+ ' ':[0,0],'.':[96],',':[64,32],':':[54],';':[64,54],'-':[8,8,8],'+':[8,28,8],
+ '?':[2,1,81,6],'!':[95],"'":[3],'"':[3,0,3],'/':[96,24,6,1],'(':[62,65],')':[65,62],
+ '%':[99,19,8,100,99],'&':[54,73,86,32,80],'$':[36,42,127,42,18],'*':[20,8,20],
+ '#':[20,62,20,62,20],'@':[62,65,93,85,30],'=':[20,20,20],'_':[64,64,64],'|':[127],
+ '<':[8,20,34],'>':[34,20,8],'[':[127,65],']':[65,127],'°':[2,5,2]
+};
+function clean(s){
+ return String(s).replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;|[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()
+}
+function raster(s){return Array.from(clean(s)).flatMap(c=>[...(letters[c]||letters['?']),0])}
+const feeds={
+ 9:{label:'Weather',interval:600000,index:0},
+ 10:{label:'News',interval:300000,index:0}
+};
+const sources={
+ us:['BBC US','https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml'],
+ world:['BBC WORLD','https://feeds.bbci.co.uk/news/world/rss.xml'],
+ tech:['BBC TECH','https://feeds.bbci.co.uk/news/technology/rss.xml'],
+ science:['BBC SCI','https://feeds.bbci.co.uk/news/science_and_environment/rss.xml'],
+ hn:['HACKER NEWS','https://hn.algolia.com/api/v1/search?tags=front_page']
+};
+
+function report(id,msg){$(id===9?'wxState':'newsState').textContent=msg}
+function weatherData(json){
+ const c=json.current,d=json.daily;
+ if(!c||![c.temperature_2m,c.wind_speed_10m,c.relative_humidity_2m,c.weather_code,d?.temperature_2m_max?.[0],d?.temperature_2m_min?.[0]].every(Number.isFinite))throw Error('Weather data incomplete');
+ const code=c.weather_code,condition=code===0?'CLEAR':code===1?'MAINLY CLEAR':code===2?'PARTLY CLOUDY':code===3?'OVERCAST':code<=48?'FOG':code<=55?'DRIZZLE':code<=57?'FREEZING DRIZZLE':code<=65?'RAIN':code<=67?'FREEZING RAIN':code<=77?'SNOW':code<=82?'SHOWERS':code<=86?'SNOW SHOWERS':'THUNDERSTORMS';
+ const round=Math.round,unit=$('units').value==='c'?'C':'F',rain=d.precipitation_probability_max?.[0];
+ return {title:clean($('place').value||'LOCAL').replace(/[^ -~]/g,'?').slice(0,13),badge:round(c.temperature_2m)+unit,items:[
+ condition+'  HIGH '+round(d.temperature_2m_max[0])+'  LOW '+round(d.temperature_2m_min[0])+(Number.isFinite(rain)?'  PRECIP '+round(rain)+'%':''),
+ 'WIND '+round(c.wind_speed_10m)+(unit==='F'?' MPH':' KM/H')+'  HUMIDITY '+round(c.relative_humidity_2m)+'%  '+condition
+ ]}
+}
+function headlines(json,key){
+ const rows=key==='hn'?json.hits:json.items;
+ const items=[...new Set((rows||[]).filter(r=>typeof r?.title==='string').map(r=>clean(r.title).slice(0,220)).filter(Boolean))].slice(0,12);
+ if(!items.length)throw Error('No headlines');
+ return {title:sources[key][0],items}
+}
+function invalidate(id){
+ const f=feeds[id];f.ctrl?.abort();Object.assign(f,{ctrl:null,items:null,index:0,due:0,error:false});
+ if(mode===id)crawl=null;
+ report(id,'Ready • loads when selected')
+}
+async function pull(id,force=false){
+ const f=feeds[id],now=Date.now();
+ if(!$('online').checked||f.ctrl||(!force&&now<f.due))return;
+ const ctrl=f.ctrl=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),10000);
+ const key=$('source').value;
+ report(id,'Updating…');
+ try{
+  let url;
+  if(id===9){
+   for(const k of ['wxlat','wxlon'])if(!$(k).value||!$(k).checkValidity())throw Error('Check coordinates');
+   const metric=$('units').value==='c';
+   url='https://api.open-meteo.com/v1/forecast?'+new URLSearchParams({
+    latitude:Number($('wxlat').value).toFixed(2),longitude:Number($('wxlon').value).toFixed(2),timezone:'auto',forecast_days:1,
+    current:'temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m',
+    daily:'temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    temperature_unit:metric?'celsius':'fahrenheit',wind_speed_unit:metric?'kmh':'mph'
+   })
+  }else url=key==='hn'?sources[key][1]:'https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(sources[key][1]);
+  const res=await fetch(url,{signal:ctrl.signal,cache:'no-store',referrerPolicy:'no-referrer'});
+  if(!res.ok)throw Error('HTTP '+res.status);
+  const json=await res.json();if(f.ctrl!==ctrl)return;
+  const result=id===9?weatherData(json):headlines(json,key);
+  Object.assign(f,result,{due:Date.now()+f.interval,error:false,stamp:Date.now()});
+  report(id,(id===9?f.title+' '+f.badge:f.items.length+' headlines')+' • fetched '+new Date().toLocaleTimeString())
+ }catch(e){
+  if(f.ctrl!==ctrl)return;
+  f.due=Date.now()+60000;f.error=true;
+  if(!f.stamp||Date.now()-f.stamp>1800000)f.items=null;
+  report(id,(f.items?'Cached • ':'Offline • ')+e.message+' • retries in 1 min while active')
+ }finally{clearTimeout(alarm);if(ctrl===f.ctrl)f.ctrl=null}
+}
+for(const k of ['wxlat','wxlon','place','units','source'])$(k).onchange=()=>invalidate(k==='source'?10:9);
+$('online').onchange=()=>{invalidate(9);invalidate(10);saveFeeds()};
+$('updateFeeds').onclick=()=>{if($('online').checked){pull(9,true);pull(10,true)}};
+$('wxloc').onclick=()=>{
+ if(!navigator.geolocation)return report(9,'Enter coordinates manually');
+ navigator.geolocation.getCurrentPosition(p=>{
+  $('wxlat').value=p.coords.latitude.toFixed(2);$('wxlon').value=p.coords.longitude.toFixed(2);$('place').value='LOCAL';invalidate(9)
+ },()=>report(9,'Location unavailable • enter coordinates manually'))
+};
+function saveFeeds(){
+ try{localStorage.setItem('phosphorTicker',JSON.stringify({online:$('online').checked,source:$('source').value,units:$('units').value,speed:$('speed').value}))}catch{}
+}
+try{
+ const cfg=JSON.parse(localStorage.getItem('phosphorTicker'));
+ if(cfg){$('online').checked=cfg.online!==false;if(sources[cfg.source])$('source').value=cfg.source;
+ $('units').value=cfg.units==='c'?'c':'f';$('speed').value=cfg.speed||16}
+}catch{}
+document.addEventListener('change',saveFeeds);
+function ticker(id,time,dot,print){
+ const feed=feeds[id],stamp=new Date().toTimeString().slice(0,8);
+ if(feed){
+  pull(id);
+  if(feed.stamp&&Date.now()-feed.stamp>1800000)feed.items=null;
+  if(!feed.items){
+   print(0,feed.label.toUpperCase()+'   '+stamp);
+   print(20,!$('online').checked?'LIVE FEEDS OFF':feed.error?'FEED UNAVAILABLE':'UPDATING...');
+   crawl=null;return
+  }
+ }
+ const custom=$('msg').value;
+ if(!crawl||crawl.id!==id||(!feed&&crawl.custom!==custom)||time<crawl.last||crawl.done){
+  const i=feed?feed.index%feed.items.length:0;
+  const text=feed?feed.items[i]:custom;
+  const strip=raster(text||' ');
+  crawl={id,custom,strip,pos:0,last:time,frac:0,done:false,title:feed?.title,badge:feed?.badge,index:i,total:feed?.items.length};
+ }
+ const c=crawl;
+ c.frac+=Math.max(0,Math.min(.15,time-c.last))*(+$('speed').value||16);c.last=time;
+ // A late frame never skips a column or queues a burst of old frames.
+ if(c.frac>=1-1e-9){c.pos++;c.frac=Math.min(.75,c.frac-1)}
+ const loop=c.strip.length+18;
+ if(feed&&c.pos>=c.strip.length+3){
+  c.done=true;feed.index=(c.index+1)%feed.items.length
+ }
+ print(0,(feed?c.title:'ON AIR').padEnd(14).slice(0,14)+(feed?.error?'CACHE':stamp.slice(0,5)));
+ print(20,(id===9?c.badge+' WX':id===10?'NEWS '+(c.index+1):stamp).slice(0,9));
+ for(let x=0;x<45;x++){
+  const col=c.strip[feed?x+c.pos:(x+c.pos)%loop]||0;
+  for(let y=0;y<7;y++)if(col&(1<<y))dot(55+x,7+y)
+ }
+}
+
 function scene(m,t){
  let pixels=new Uint8Array(1400),cells=Array(40).fill(32);
  function dot(x,y){x=Math.round(x);y=Math.round(y);if(x>=0&&x<100&&y>=0&&y<14)pixels[y*100+x]=1}
@@ -198,8 +344,8 @@ function scene(m,t){
  for(let i=0;i<14;i+=2)dot(50,i)
  }else if(m===1){
  for(let i=0;i<20;i++){let h=Math.round(7+4*Math.sin(i*.6+t*4)+3*Math.cos(t*8-i*1.4));for(let y=14-h;y<14;y++)for(let j=0;j<5;j++)dot(i*5+j,y)}
- }else if(m===2){
- print(0,'ON AIR   '+new Date().toTimeString().slice(0,8));let s=$('msg').value.toUpperCase().replace(/[^ -~]/g,'?')+'     ',i=Math.floor(t*4)%s.length;print(20,s.repeat(6).slice(i,i+20))
+ }else if(m===2||m===9||m===10){
+ ticker(m,t,dot,print)
  }else if(m===3){
  for(let x=0;x<100;x++){let y=6.5+5.8*Math.sin(x*Math.PI/7.5-t*(20/3));dot(x,y);dot(x,y+.6)}
  }else if(m===5)clock(dot,print);
