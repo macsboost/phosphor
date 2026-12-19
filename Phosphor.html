@@ -1,0 +1,136 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Phosphor • IEE 20×2</title>
+<style>
+body{background:#101517;color:#e7edea;font:16px/1.5 system-ui;margin:7vh auto;width:min(92%,960px)}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{letter-spacing:-2px;font-size:36px;margin:0}small,output,b{font:13px monospace;letter-spacing:1px;color:#89eed7}canvas{width:100%;display:block;filter:drop-shadow(0 0 5px #00ffbe66)}article{background:#041414;border:9px solid #30383a;border-radius:16px;box-shadow:inset 0 4px 20px black,0 10px 30px #0005;padding:4% 3%;margin:22px 0}button,select,input{padding:11px;background:#20292c;color:inherit;border:1px solid #455155;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button,select{cursor:pointer}button.active,button:hover{color:#101517;background:#8df5d9}input[type=text]{width:100%;margin:8px 0 18px}p,label,details{color:#aebfc2;font-size:14px}details{border-top:1px solid #394348;margin-top:22px;padding-top:16px}summary{cursor:pointer;color:white}output{display:block;margin:16px 0}a{color:#8df5d9}
+</style>
+<header><h1>Phosphor <small>1.2</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
+<article><canvas id="glass" width="1200" height="170"></canvas></article>
+<section id="modes"></section><p id="desc"></p>
+<label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
+<section><button id="pause">Pause</button><label><input id="cursor" type=checkbox> Show VFD cursor</label><label>Frame limit <select id="rate"><option>10</option><option>20</option><option selected>30</option><option>45</option><option>60</option></select></label></section>
+<output id="stats"></output>
+<details><summary>Serial output · experimental</summary>
+<p>Open the downloaded file in desktop Chrome or Edge. Use only a matching IEE 036X2 in native mode with the European font and 19200 8N1. Check the label and <a href="https://www.vfdworld.com/techdocs/IEE_03602-122_2x20_VFD.pdf#page=30">manual</a> first. Choose the display's COM port. No device identification or readback. Start at 10 fps with Dot test. Expect a diagonal from upper left plus two dots at the bottom right in every cell. If incorrect, disconnect. Custom patterns load into unused slots. Resync rebuilds the display once.</p>
+<section><select id="profile"><option value="">Select model suffix</option><option value="A">100 / 105 / 122 / 124 / 130 / 134</option><option value="B">106 / 116 / 120 / 121 / 151 / 160</option></select><button id="link">Connect</button><button id="sync">Resync</button></section></details><p id="status">Preview only · built-in font approximated. Keep this tab visible during playback.</p>
+<script>
+const $=id=>document.getElementById(id),ctx=$('glass').getContext('2d'),A=[33,15,34,16,35,17,0,18,29,11,30,12,31,13,32,14,25,7,26,8,27,9,28,10,21,3,22,4,23,5,24,6,0,0,0,0,19,1,20,2],B=[29,20,11,2,28,19,10,1,31,22,13,4,30,21,12,3,33,24,15,6,32,23,14,5,35,26,17,8,34,25,16,7,0,0,0,0,0,27,18,9];
+function pack(s,map){let out=[0,0,0,0,0];map.forEach((n,i)=>{if(n&&s[n-1]=='1')out[i>>3]|=128>>(i%8)});return out}
+let mode=0,t=0,paused=false,ram=[],prev=[],writer,port,deadline=0,last=performance.now(),frames=0,bytes=0,start=last;
+const names=['Rally','Equalizer','Marquee','Wave','Dot test'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a character-stepped crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.'];
+function choose(i){mode=i;t=0;$('desc').textContent=notes[i];[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j))}
+names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>choose(i);$('modes').append(b)});choose(0)
+function scene(m,t){
+ let pixels=new Uint8Array(1400),cells=Array(40).fill(32);
+ function dot(x,y){x=Math.round(x);y=Math.round(y);if(x>=0&&x<100&&y>=0&&y<14)pixels[y*100+x]=1}
+ function print(i,s){for(let c of s)if(i<40)cells[i++]=c.charCodeAt(0)}
+ if(m===0){
+ let tri=x=>1-Math.abs(x%2-1),x=6+87*tri(t*.48),y=1+11*tri(t*1.37+.2);
+ for(let j=-1;j<=1;j++){dot(x+j,y);dot(x,y+j)}
+ for(let a of [3,96]){let h=Math.max(2,Math.min(11,Math.round(y+(a-x)*.035)));for(let j=-2;j<=2;j++)dot(a,h+j)}
+ for(let i=0;i<14;i+=2)dot(50,i)
+ }else if(m===1){
+ for(let i=0;i<20;i++){let h=Math.round(7+4*Math.sin(i*.6+t*4)+3*Math.cos(t*8-i*1.4));for(let y=14-h;y<14;y++)for(let j=0;j<5;j++)dot(i*5+j,y)}
+ }else if(m===2){
+ print(0,'ON AIR   '+new Date().toTimeString().slice(0,8));let s=$('msg').value.toUpperCase().replace(/[^ -~]/g,'?')+'     ',i=Math.floor(t*4)%s.length;print(20,s.repeat(6).slice(i,i+20))
+ }else if(m===3){
+ for(let x=0;x<100;x++){let y=6.5+5.8*Math.sin(x*Math.PI/7.5-t*(20/3));dot(x,y);dot(x,y+.6)}
+ }else for(let i=0;i<40;i++)for(let j=0;j<7;j++)dot(i%20*5+(j<5?j:j-2),Math.floor(i/20)*7+(j<5?j:6))
+ return {pixels,cells}
+}
+// Convert a 100 x 14 bitmap into shared tiles. Keep frequent patterns, approximate overflow by Hamming distance.
+const slots=Array.from({length:10},(_,i)=>i);
+let age=Array(10).fill(0),serialFrame=0;
+function compile({pixels,cells}){
+ const count=new Map(),tiles=cells.map((_,i)=>{
+  let s='';
+  for(let j=0;j<35;j++)s+=pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5];
+  if(s.includes('1'))count.set(s,(count.get(s)||0)+1);
+  return s
+ });
+ const keep=[...count.keys()].sort((a,b)=>count.get(b)-count.get(a)).slice(0,10);
+ const target=tiles.map((s,i)=>{
+  if(!count.has(s))return cells[i];
+  if(keep.includes(s))return s;
+  let best=36,match;
+  for(let p of keep){let d=0;for(let j=0;j<35;j++)d+=p[j]!=s[j];if(d<best){best=d;match=p}}
+  return match
+ });
+ const out=[],map=$('profile').value==='B'?B:A;
+ // At connection or explicit resync the old hardware references are unknown.
+ // Paint ROM characters once before loading the first set of patterns.
+ if(!prev.length){
+  prev=target.map(v=>typeof v==='number'?v:32);
+  out.push(22,...prev)
+ }
+ const current=prev.slice();
+ function paint(next){
+  let pos=-1;
+  for(let i=0;i<40;i++)if(current[i]!==next[i]){
+   if(pos<0||i-pos>=2){if(i<=1){out.push(22);pos=0}else{out.push(27,i);pos=i}}
+   while(pos<=i){out.push(next[pos]);current[pos]=next[pos];pos++}
+  }
+ }
+ // Plan contiguous groups of cells first. Freeing one complete row often
+ // releases enough codes for the other half of a repeating wave.
+ let pending=keep.filter(p=>!ram.includes(p));
+ serialFrame++;
+ while(true){
+  // Retain recurring vertical paddle shapes a little longer than moving ball fragments.
+  const rank=k=>age[k]+(ram[k]&&/^(?:00010|00000){7}$|^(?:01000|00000){7}$/.test(ram[k])?4:0);
+  const free=slots.filter(k=>!current.includes(246+k)&&!keep.includes(ram[k]))
+   .sort((a,b)=>rank(a)-rank(b));
+  if(pending.length>free.length){
+   const priority=[];
+   for(let i=0;i<40;i++){
+    let p=target[i];
+    if(pending.includes(p)&&!priority.includes(p))priority.push(p)
+   }
+   pending=priority
+  }
+  while(free.length&&pending.length){
+   let k=free.shift(),p=pending.shift();
+   ram[k]=p;out.push(24,246+k,...pack(p,map))
+  }
+  let next=target.map((p,i)=>typeof p==='number'?p:ram.includes(p)?246+ram.indexOf(p):current[i]);
+  if(!pending.length){paint(next);break}
+  // A saturated 10-slot transition may have a circular dependency.
+  // Retire only the least-used obsolete code if no move will free one.
+  if(!slots.some(k=>!keep.includes(ram[k])&&!next.includes(k+246))){
+   const uses=k=>next.filter(c=>c===246+k).length;
+   const victim=slots.filter(k=>!keep.includes(ram[k])).sort((a,b)=>uses(a)-uses(b))[0];
+   next=next.map(c=>c===246+victim?32:c)
+  }
+  paint(next)
+ }
+ for(let c of current)if(c>=246)age[c-246]=serialFrame;
+ prev=current;
+ return {out,cells:current,n:count.size}
+}
+const font={},buf=document.createElement('canvas');buf.width=5;buf.height=7;const g=buf.getContext('2d',{willReadFrequently:true});
+function glyph(c){if(c>=246)return ram[c-246];if(!font[c]){g.clearRect(0,0,5,7);g.font='bold 9px monospace';g.fillText(String.fromCharCode(c),0,7,5);let a=g.getImageData(0,0,5,7).data;font[c]=Array.from({length:35},(_,i)=>+(a[4*i+3]>80)).join('')}return font[c]}
+function draw(cells){ctx.clearRect(0,0,1200,170);cells.forEach((c,i)=>{let s=glyph(c);for(let j=0;j<35;j++){ctx.fillStyle=s[j]=='1'?'#89ffdf':'#112929';ctx.fillRect(i%20*60+j%5*10+6,Math.floor(i/20)*90+Math.floor(j/5)*10+6,8,8)}})}
+let cursorPending=true;
+$('cursor').onchange=()=>{cursorPending=true};
+function reset(){ram=[];prev=[];age.fill(0);cursorPending=true}
+async function transmit(out){
+ if(!writer)return;
+ if(cursorPending){out.unshift($('cursor').checked?0x0f:0x0e);cursorPending=false;bytes++}
+ if(out.length)try{await writer.write(Uint8Array.from(out))}catch(e){await closePort();$('status').textContent=e.message}
+}
+$('sync').onclick=reset;$('pause').onclick=()=>{$('pause').textContent=(paused=!paused)?'Resume':'Pause'};
+async function closePort(){let w=writer,p=port;writer=port=null;try{w?.releaseLock();await p?.close()}catch{}$('profile').disabled=false;$('link').textContent='Connect';$('status').textContent='Preview only';reset()}
+$('link').onclick=async()=>{let b=$('link');b.disabled=true;try{if(port)return await closePort();if(!$('profile').value)throw Error('Select the matching model first.');if(!navigator.serial)throw Error('Web Serial unavailable. Try desktop Chrome or Edge.');port=await navigator.serial.requestPort();await port.open({baudRate:19200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});writer=port.writable.getWriter();$('profile').disabled=true;b.textContent='Disconnect';$('status').textContent='Serial output enabled • 19200 8N1';reset()}catch(e){await closePort();$('status').textContent=e.message}finally{b.disabled=false}};
+let wireEnd=0,frameDue=0;
+async function tick(){
+ let now=performance.now(),dt=now-last;last=now;
+ if(!paused){t+=Math.min(dt,150)/1000;let {out,cells,n}=compile(scene(mode,t));draw(cells);frames++;bytes+=out.length;
+ if(now-start>=1000){$('stats').textContent=Math.round(frames*1000/(now-start))+' FPS   ·   '+Math.round(bytes*1000/(now-start))+' / 1920 B/s   ·   '+Math.min(n,10)+' / 10 glyphs   ·   '+Math.max(0,n-10)+' approximated';frames=bytes=0;start=now}
+ await transmit(out)
+ const interval=1000/+$('rate').value;
+ // Carry fractional timing forward. Limit queued work to one frame.
+ wireEnd=Math.max(now,wireEnd)+out.length*1000/1920;
+ frameDue=Math.max(frameDue+interval,now+interval-3);
+ deadline=Math.max(frameDue,wireEnd-interval)
+ }else {await transmit([]);deadline=now+50;}
+ setTimeout(tick,Math.ceil(deadline-performance.now()))
+}tick()
+</script>
