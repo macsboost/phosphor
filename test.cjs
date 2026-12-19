@@ -1,6 +1,6 @@
 const fs=require('fs'),assert=require('assert');
 const items={},window={addEventListener(){}},document={addEventListener(){},getElementById:id=>items[id]??={children:[],append(){},style:{},getContext(){},checked:false,value:'TEST'},createElement:()=>({append(){},getContext(){}})};
-function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
+function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,wideStrip,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
 let app=load('Phosphor.html');
 const $=document.getElementById;
 $('gain').value='1.3';$('light').value='8';$('night').value='2';$('from').value='22:00';$('until').value='07:00';$('dim').checked=true;
@@ -11,6 +11,15 @@ assert.equal(wx.badge,'72F');assert(wx.items[0].includes('PRECIP 40%'));
 const news=app.headlines({items:[{title:'Wind &amp; rain: overnight update'},{title:'A very long test headline that should not be cut short by the rotation timer'}]},'us');
 assert.equal(news.items[0],'WIND & RAIN: OVERNIGHT UPDATE');
 for(const id of [9,10])Object.assign(app.feeds[id],id===9?wx:news,{due:Infinity});
+for(const message of ['A','X Y Z A B C D E','ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789','A'.repeat(300),'WWWWWWWWWWWWWW', $('msg').value,...news.items,...wx.items]){
+ const strip=app.wideStrip(message);
+ assert(strip[0]&&strip.at(-1));
+ for(let p=-99;p<strip.length;p++){
+  let count=0;
+  for(let x=p;x<p+100;x+=5)if(strip[x]||strip[x+1]||strip[x+2]||strip[x+3]||strip[x+4])count++;
+  assert(count<=9)
+ }
+}
 for(let fps of [10,20,30,45,60])for(let profile of ['A','B']){
 items.profile??=document.getElementById('profile');items.profile.value=profile;
 let map=app[profile],screen=Array(40).fill(255),mem=[],pos=0;
@@ -24,9 +33,14 @@ for(let j=0;j<600;j++){
  global.where=[fps,m,j];let t=j/fps,frame=app.scene(m,t),before=screen.slice(),{cells,out}=app.compile(frame);
  if([2,9,10].includes(m)){
   const cur=app.crawl();
+  assert(cells.slice(20).filter(v=>v>=246).length<=9);
+  for(let x=0;x<100;x++){
+   const expected=cur.strip[cur.pos-99+x]||0;
+   for(let y=0;y<7;y++)assert.equal(frame.pixels[(y+7)*100+x],(expected>>y)&1);
+  }
   if(last&&!last.done&&cur.pos!==last.pos){
    assert.equal(cur.pos,last.pos+1);
-   for(let y=7;y<14;y++)for(let x=55;x<99;x++)assert.equal(frame.pixels[y*100+x],last.pixels[y*100+x+1]);
+   for(let y=7;y<14;y++)for(let x=0;x<99;x++)assert.equal(frame.pixels[y*100+x],last.pixels[y*100+x+1]);
   }
   last={pos:cur.pos,done:cur.done,pixels:frame.pixels};
  }
@@ -34,6 +48,24 @@ for(let j=0;j<600;j++){
  for(let i=0;i<40;i++)if(cells[i]>=246){assert.equal(mem[cells[i]],app.ram()[cells[i]-246]);for(let j=0;j<35;j++)assert.equal(mem[cells[i]][j],frame.pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5])}
  if(j)n+=out.length;
 }
+}
+// Run a complete full-width pass, including entry and exit.
+if(fps===30){
+ app.choose(10);
+ let edge=0,finished=false;
+ for(let j=0;j<5000;j++){
+  global.where=['headline',profile,j];
+  const frame=app.scene(10,j/30),r=app.compile(frame);
+  assert(r.n<=9);decode(r.out);assert.deepEqual(screen,r.cells);
+  for(let x=0;x<100;x++)for(let y=0;y<7;y++){
+   const c=screen[20+Math.floor(x/5)];
+   const actual=c<246?0:+mem[c][y*5+x%5];
+   assert.equal(actual,frame.pixels[(7+y)*100+x]);
+   if(actual&&x===99)edge|=1;if(actual&&x===0)edge|=2;
+  }
+  if(app.crawl().done){finished=true;break}
+ }
+ assert(finished);assert.equal(edge,3)
 }
 global.test=false;for(let j=0;j<200;j++){let pixels=Uint8Array.from({length:1400},()=>Math.random()>.5?1:0);let r=app.compile({pixels,cells:Array(40).fill(32)});decode(r.out);assert.deepEqual(screen,r.cells)}
 app.reset()
@@ -52,7 +84,7 @@ $('auto').checked=true;app.rotate();assert.equal(app.mode(),5);
 assert.equal(app.brightness(new Date(2026,1,1,22)),2);assert.equal(app.brightness(new Date(2026,1,1,7)),8);
 (async()=>{
  $('duration').value='8';app.choose(10);app.scene(10,0);app.elapsed(9);app.rotate();assert.equal(app.mode(),10);
- for(let j=1;j<1500&&!app.crawl().done;j++)app.scene(10,j/30);
+ for(let j=1,limit=2*(app.crawl().strip.length+100);j<limit&&!app.crawl().done;j++)app.scene(10,j/30);
  assert(app.crawl().done);app.rotate();assert.equal(app.mode(),6);
  const oldFetch=global.fetch;
  $('source').value='world';global.fetch=async url=>({ok:true,json:async()=>({items:[{title:'Sample headline'}]})});
