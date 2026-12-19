@@ -158,6 +158,28 @@ if(fps===30){
   if(lit<210||variants.size<8)console.log('inspect',id,lit,variants.size);
   assert(variants.size>=3);
  }
+ for(const id of [24,41,51,52,53,54,55]){
+  app.choose(id);assert.equal($('wordInput').value,'MACSBOOST');
+  for(let len=1;len<=10;len++){
+   const word='Ab1! Xy9+Z'.slice(0,len).trimEnd().padEnd(len,'W');
+   $('wordInput').value=word;$('wordInput').oninput();
+   $('depth').min=0;$('depth').max=175;$('depth').value=175;$('depth').oninput();
+   const start=Math.floor((20-len)/2);
+   for(let j=0;j<48;j++){
+    global.where=['word',profile,id,len,j];
+    const frame=app.scene(id,j/8);
+    if(!j){
+     const row=frame.cells.slice(0,20).some(c=>c!==32)?0:20;
+     assert.equal(String.fromCharCode(...frame.cells.slice(row,row+20)),word.padStart(start+len).padEnd(20))
+    }
+    const result=app.compile(frame);assert(result.n<=8);decode(result.out);
+    assert.deepEqual(screen,result.cells)
+   }
+  }
+  $('wordInput').value='';$('wordInput').oninput();$('wordInput').onblur();
+  assert.equal($('wordInput').value,'MACSBOOST');$('resetTune').onclick()
+ }
+ console.log('Custom text',profile,'3360 frames');
  console.log('Animation pack',profile,seen,'frames, max packet',maxBytes)
 }
 global.test=false;for(let j=0;j<200;j++){let pixels=Uint8Array.from({length:1400},()=>Math.random()>.5?1:0);let r=app.compile({pixels,cells:Array(40).fill(32)});decode(r.out);assert.deepEqual(screen,r.cells)}
