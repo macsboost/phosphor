@@ -1,9 +1,16 @@
 const fs=require('fs'),assert=require('assert');
 const items={},window={addEventListener(){}},document={addEventListener(){},getElementById:id=>items[id]??={children:[],append(){},style:{},getContext(){},checked:false,value:'TEST'},createElement:()=>({append(){},getContext(){}})};
-function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,setOrigin:v=>origin=v,traffic}') (window,document)}
+function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
 let app=load('Phosphor.html');
 const $=document.getElementById;
 $('gain').value='1.3';$('light').value='8';$('night').value='2';$('from').value='22:00';$('until').value='07:00';$('dim').checked=true;
+$('online').checked=true;$('speed').value='16';$('units').value='f';$('place').value='Rock Hill SC';
+$('msg').value='TESTING 123 THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG!';
+const wx=app.weatherData({current:{temperature_2m:72.2,wind_speed_10m:4.6,relative_humidity_2m:63,weather_code:2},daily:{temperature_2m_max:[75],temperature_2m_min:[52],precipitation_probability_max:[40]}});
+assert.equal(wx.badge,'72F');assert(wx.items[0].includes('PRECIP 40%'));
+const news=app.headlines({items:[{title:'Wind &amp; rain: overnight update'},{title:'A very long test headline that should not be cut short by the rotation timer'}]},'us');
+assert.equal(news.items[0],'WIND & RAIN: OVERNIGHT UPDATE');
+for(const id of [9,10])Object.assign(app.feeds[id],id===9?wx:news,{due:Infinity});
 for(let fps of [10,20,30,45,60])for(let profile of ['A','B']){
 items.profile??=document.getElementById('profile');items.profile.value=profile;
 let map=app[profile],screen=Array(40).fill(255),mem=[],pos=0;
@@ -11,10 +18,18 @@ function decode(data){
  for(let i=0;i<data.length;){let v=data[i++];if(v===24){let k=data[i++];assert(!screen.includes(k));mem[k]=Array.from({length:35},(_,j)=>{let l=map.indexOf(j+1);return +(!!(data[i+(l>>3)]&(128>>(l%8))))}).join('');i+=5}
  else if(v===22)pos=0;else if(v===27)pos=data[i++];else {assert(pos<40&&v>=32);screen[pos++]=v}}
 }
- global.test=true;for(let m of [0,1,2,3,4,5,6,7,8,7,3,6]){
-let n=0;
+ global.test=true;for(let m of [0,1,2,3,4,5,6,7,8,7,3,6,9,10]){
+let n=0,last=null;app.choose(m);
 for(let j=0;j<600;j++){
  global.where=[fps,m,j];let t=j/fps,frame=app.scene(m,t),before=screen.slice(),{cells,out}=app.compile(frame);
+ if([2,9,10].includes(m)){
+  const cur=app.crawl();
+  if(last&&!last.done&&cur.pos!==last.pos){
+   assert.equal(cur.pos,last.pos+1);
+   for(let y=7;y<14;y++)for(let x=55;x<99;x++)assert.equal(frame.pixels[y*100+x],last.pixels[y*100+x+1]);
+  }
+  last={pos:cur.pos,done:cur.done,pixels:frame.pixels};
+ }
  decode(out);assert.deepEqual(screen,cells);
  for(let i=0;i<40;i++)if(cells[i]>=246){assert.equal(mem[cells[i]],app.ram()[cells[i]-246]);for(let j=0;j<35;j++)assert.equal(mem[cells[i]][j],frame.pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5])}
  if(j)n+=out.length;
@@ -36,8 +51,18 @@ $('auto').checked=true;app.choose(4);assert(!$('auto').checked);
 $('auto').checked=true;app.rotate();assert.equal(app.mode(),5);
 assert.equal(app.brightness(new Date(2026,1,1,22)),2);assert.equal(app.brightness(new Date(2026,1,1,7)),8);
 (async()=>{
+ $('duration').value='8';app.choose(10);app.scene(10,0);app.elapsed(9);app.rotate();assert.equal(app.mode(),10);
+ for(let j=1;j<1500&&!app.crawl().done;j++)app.scene(10,j/30);
+ assert(app.crawl().done);app.rotate();assert.equal(app.mode(),6);
+ const oldFetch=global.fetch;
+ $('source').value='world';global.fetch=async url=>({ok:true,json:async()=>({items:[{title:'Sample headline'}]})});
+ await app.pull(10,true);assert.equal(app.feeds[10].items[0],'SAMPLE HEADLINE');
+ global.fetch=async()=>{throw Error('offline')};
+ await app.pull(10,true);assert(app.feeds[10].error);assert.equal(app.feeds[10].items.length,1);
+ app.feeds[10].stamp-=1800001;await app.pull(10,true);assert.equal(app.feeds[10].items,null);
+ global.fetch=oldFetch;
  const packets=[];app.setWriter({write:b=>packets.push([...b])});app.reset();
  $('dim').checked=false;await app.transmit([]);await app.transmit([]);$('light').value='2';await app.transmit([]);
  assert.deepEqual(packets,[[14,25,48,255,0],[25,48,255,6]]);
- console.log('PASS • 72,000 scene frames, 2,000 stress frames, 34,560 clock samples, traffic, playlist, brightness and cursor');
+ console.log('PASS • 84,000 scene frames, 2,000 stress frames, 34,560 clock samples, traffic, playlist, brightness and cursor');
 })()
