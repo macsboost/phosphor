@@ -1,23 +1,192 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Phosphor • IEE 20×2</title>
 <style>
 body{background:#101517;color:#e7edea;font:16px/1.5 system-ui;margin:7vh auto;width:min(92%,960px)}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{letter-spacing:-2px;font-size:36px;margin:0}small,output,b{font:13px monospace;letter-spacing:1px;color:#89eed7}canvas{width:100%;display:block;filter:drop-shadow(0 0 5px #00ffbe66)}article{background:#041414;border:9px solid #30383a;border-radius:16px;box-shadow:inset 0 4px 20px black,0 10px 30px #0005;padding:4% 3%;margin:22px 0}button,select,input{padding:11px;background:#20292c;color:inherit;border:1px solid #455155;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button,select{cursor:pointer}button.active,button:hover{color:#101517;background:#8df5d9}input[type=text]{width:100%;margin:8px 0 18px}p,label,details{color:#aebfc2;font-size:14px}details{border-top:1px solid #394348;margin-top:22px;padding-top:16px}summary{cursor:pointer;color:white}output{display:block;margin:16px 0}a{color:#8df5d9}
+body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-color:#77edd2;vertical-align:middle}details section{margin:14px 0;gap:16px}summary{font-weight:600}section.strip{margin-top:18px}#queue label{color:#ceeee7}button:disabled{opacity:.5}#modes button{font-size:14px;padding:9px 12px}#level{min-width:72px}#glass{transition:opacity .25s}
 </style>
-<header><h1>Phosphor <small>1.2</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
+<header><h1>Phosphor <small>1.3</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
 <article><canvas id="glass" width="1200" height="170"></canvas></article>
 <section id="modes"></section><p id="desc"></p>
 <label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
 <section><button id="pause">Pause</button><label><input id="cursor" type=checkbox> Show VFD cursor</label><label>Frame limit <select id="rate"><option>10</option><option>20</option><option selected>30</option><option>45</option><option>60</option></select></label></section>
 <output id="stats"></output>
-<details><summary>Serial output · experimental</summary>
+<details open><summary>Serial output</summary>
 <p>Open the downloaded file in desktop Chrome or Edge. Use only a matching IEE 036X2 in native mode with the European font and 19200 8N1. Check the label and <a href="https://www.vfdworld.com/techdocs/IEE_03602-122_2x20_VFD.pdf#page=30">manual</a> first. Choose the display's COM port. No device identification or readback. Start at 10 fps with Dot test. Expect a diagonal from upper left plus two dots at the bottom right in every cell. If incorrect, disconnect. Custom patterns load into unused slots. Resync rebuilds the display once.</p>
-<section><select id="profile"><option value="">Select model suffix</option><option value="A">100 / 105 / 122 / 124 / 130 / 134</option><option value="B">106 / 116 / 120 / 121 / 151 / 160</option></select><button id="link">Connect</button><button id="sync">Resync</button></section></details><p id="status">Preview only · built-in font approximated. Keep this tab visible during playback.</p>
+<section><select id="profile"><option value="">Select model suffix</option><option value="A">100 / 105 / 122 / 124 / 130 / 134</option><option value="B">106 / 116 / 120 / 121 / 151 / 160</option></select><button id="link">Connect</button><button id="sync">Resync</button></section></details><section class="strip"><label><input type="checkbox" id="auto"> Playlist</label><select id="duration" aria-label="Time per scene"><option value="8">8 sec</option><option value="15" selected>15 sec</option><option value="30">30 sec</option><option value="60">1 min</option></select><small id="next"></small></section>
+<details><summary>Playlist &amp; display</summary>
+<p>Choose scenes in rotation. Dot test stays manual. Click any scene to start its timer again.</p>
+<section id="queue"></section>
+<section><label>Brightness <input type="range" min="1" max="8" id="light" value="8"></label><b id="level"></b><label><input type="checkbox" id="dim"> Night mode</label><label>From <input type="time" id="from" value="22:00"></label><label>Until <input type="time" id="until" value="07:00"></label><label>Night brightness <input type="range" min="1" max="8" id="night" value="2"></label></section>
+<p>Local PC time • 1 is dimmest, 8 is brightest. The hardware brightness limit still applies.</p>
+</details>
+<details id="sound"><summary>Spectrum • audio input</summary>
+<p>Choose a microphone or share a tab with audio. Analysis stays on this PC. Sharing requires an audio track. Capture continues during the playlist until stopped.</p>
+<section><button id="mic">Microphone</button><button id="tab">Share audio</button><button id="mute">Stop audio</button><label>Gain <input type="range" min="0.5" max="3" step=".1" value="1.3" id="gain"></label></section><p id="audioState">Demo signal</p></details>
+<details id="radar"><summary>Aircraft • nearby traffic</summary>
+<p>Defaults to Rock Hill, SC. Start live sends these coordinates and radius to <a href="https://www.adsb.lol/">ADSB.lol</a> every 30 seconds. Position is rounded to two decimals. Data may be delayed. For entertainment only.</p>
+<section><label>Latitude <input id="lat" type="number" min="-90" max="90" step="any" value="34.93"></label><label>Longitude <input id="lon" type="number" min="-180" max="180" step="any" value="-81.03"></label><label>Radius (NM) <input type="number" min="1" max="100" id="radius" value="30"></label></section>
+<section><button id="locate">Use my location</button><button id="live">Start live</button><button id="stop">Stop feed</button></section>
+<p id="flightState">Demo aircraft • live feed off</p></details>
+<p id="status">Preview only · built-in font approximated. Keep this tab visible during playback.</p>
 <script>
 const $=id=>document.getElementById(id),ctx=$('glass').getContext('2d'),A=[33,15,34,16,35,17,0,18,29,11,30,12,31,13,32,14,25,7,26,8,27,9,28,10,21,3,22,4,23,5,24,6,0,0,0,0,19,1,20,2],B=[29,20,11,2,28,19,10,1,31,22,13,4,30,21,12,3,33,24,15,6,32,23,14,5,35,26,17,8,34,25,16,7,0,0,0,0,0,27,18,9];
 function pack(s,map){let out=[0,0,0,0,0];map.forEach((n,i)=>{if(n&&s[n-1]=='1')out[i>>3]|=128>>(i%8)});return out}
 let mode=0,t=0,paused=false,ram=[],prev=[],writer,port,deadline=0,last=performance.now(),frames=0,bytes=0,start=last;
-const names=['Rally','Equalizer','Marquee','Wave','Dot test'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a character-stepped crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.'];
-function choose(i){mode=i;t=0;$('desc').textContent=notes[i];[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j))}
+const names=['Rally','Equalizer','Marquee','Wave','Dot test','Clock','Spectrum','Aquarium','Aircraft'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a character-stepped crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.','Local time • rolling hours and minutes with seconds at right.','Ten bands with falling peaks • select an audio source below.','Two fish swim through rising bubbles.','Nearby traffic • enable the live feed below.'];
+function choose(i){if(i===4)$('auto').checked=false;if(i===6)$('sound').open=true;if(i===8)$('radar').open=true;mode=i;t=0;$('desc').textContent=notes[i];[...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j))}
 names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>choose(i);$('modes').append(b)});choose(0)
+const order=[5,6,7,8,0,1,2,3],checks=new Map();
+for(const i of order){
+ const label=document.createElement('label'),box=document.createElement('input');
+ box.type='checkbox';box.checked=true;label.append(box,' '+names[i]);$('queue').append(label);checks.set(i,box)
+}
+const prefs=['msg','rate','duration','light','dim','from','until','night','gain','radius'];
+function remember(){
+ try{localStorage.setItem('phosphor13',JSON.stringify({values:prefs.map(k=>$(k).type==='checkbox'?$(k).checked:$(k).value),queue:order.filter(i=>checks.get(i).checked)}))}catch{}
+}
+try{
+ const cfg=JSON.parse(localStorage.getItem('phosphor13'));
+ if(cfg){prefs.forEach((k,i)=>{$(k)[$(k).type==='checkbox'?'checked':'value']=cfg.values[i]});for(const [i,b] of checks)b.checked=cfg.queue.includes(i)}
+}catch{}
+document.addEventListener('change',remember);
+function rotate(){
+ const list=order.filter(i=>checks.get(i).checked);
+ if(!$('auto').checked){$('next').textContent='Manual';return}
+ if(!list.length){$('next').textContent='Select a scene below';return}
+ const next=list[(list.indexOf(mode)+1)%list.length];
+ if(!list.includes(mode)||t>=+$('duration').value){choose(next);return}
+ $('next').textContent=names[next]+' in '+Math.ceil(+$('duration').value-t)+'s'
+}
+$('auto').onchange=()=>{t=0;rotate()};
+let sentLevel=0;
+function brightness(date=new Date()){
+ const hhmm=date.toTimeString().slice(0,5),a=$('from').value,b=$('until').value;
+ const dark=$('dim').checked&&a&&b&&(a<b?hhmm>=a&&hhmm<b:hhmm>=a||hhmm<b);
+ const level=+$(dark?'night':'light').value;
+ $('level').textContent=(dark?'Night ':'')+level+'/8';
+ $('glass').style.opacity=0.2+0.1*level;
+ return level
+}
+function clock(dot,print,now=new Date()){
+ const time=d=>d.toTimeString().slice(0,5).replace(':','');
+ const cur=time(now),old=time(new Date(+now-1000));
+ const segments=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+ function digit(c,x,shift){
+  const seg=segments[c];
+  for(let y=0;y<14;y++){
+   let v=y+shift;if(v<0||v>=14)continue;
+   for(let j=1;j<=3;j++){
+    if(seg.includes(y<7?'f':'e'))dot(x+j,v);
+    if(seg.includes(y<7?'b':'c'))dot(x+10+j,v)
+   }
+   if((y<2&&seg.includes('a'))||(y>=12&&seg.includes('d'))||(y===6&&seg.includes('g')))
+    for(let j=5;j<10;j++)dot(x+j,v)
+  }
+ }
+ let delay=0;
+ for(let i=3;i>=0;i--){
+  const x=[0,20,45,65][i];
+  if(old[i]===cur[i])digit(cur[i],x,0);
+  else{
+   const offset=Math.round(14*Math.max(0,Math.min(1,(now.getMilliseconds()-delay)/230)));
+   digit(old[i],x,-offset);digit(cur[i],x,14-offset);delay+=230
+  }
+ }
+ print(7,'.');print(27,"'");print(17,'SEC');print(37,' '+now.toTimeString().slice(6,8))
+}
+let stream,ac,fft,data;
+const peaks=Array(10).fill(0),hold=Array(10).fill(0);
+function stopSound(){
+ if(stream)stream.getTracks().forEach(x=>x.stop());
+ if(ac)ac.close().catch(()=>{});
+ stream=ac=fft=data=null;$('audioState').textContent='Demo signal';peaks.fill(0);hold.fill(0)
+}
+async function listen(tab){
+ stopSound();$('mic').disabled=$('tab').disabled=true;
+ try{
+  stream=await (tab?navigator.mediaDevices.getDisplayMedia({video:true,audio:true}):navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}));
+  if(!stream.getAudioTracks().length)throw Error('Select a source with audio sharing enabled.');
+  ac=new AudioContext();await ac.resume();fft=ac.createAnalyser();fft.fftSize=4096;fft.smoothingTimeConstant=.7;
+  data=new Uint8Array(fft.frequencyBinCount);ac.createMediaStreamSource(stream).connect(fft);
+  const active=stream;for(const track of stream.getTracks())track.onended=()=>{if(stream===active)stopSound()};
+  $('audioState').textContent=tab?'Live • shared audio':'Live • microphone';choose(6)
+ }catch(e){stopSound();$('audioState').textContent='Demo • '+e.message}
+ finally{$('mic').disabled=$('tab').disabled=false}
+}
+$('mic').onclick=()=>listen(false);$('tab').onclick=()=>listen(true);$('mute').onclick=stopSound;
+function spectrum(dot,print,t){
+ if(fft)fft.getByteFrequencyData(data);
+ for(let i=0;i<10;i++){
+  let amp=.36+.22*Math.sin(4*t+i)+.19*Math.cos(9*t-i*.5);
+  if(fft){
+   const bin=j=>Math.max(1,Math.round(45*1.75**j*fft.fftSize/ac.sampleRate));
+   let max=0;for(let j=bin(i);j<Math.min(data.length,bin(i+1));j++)max=Math.max(max,data[j]);
+   amp=Math.max(0,(max-42)/213)
+  }
+  const h=Math.max(0,Math.min(14,Math.round(amp*14*+$('gain').value)));
+  const now=performance.now()/1000;
+  if(h>=peaks[i]){peaks[i]=h;hold[i]=now+.22}
+  else if(now>hold[i]){peaks[i]=Math.max(h,peaks[i]-1);hold[i]=now+.09}
+  for(let y=14-h;y<14;y++)for(let k=0;k<5;k++)dot(i*10+k,y);
+  if(peaks[i]){
+   const y=14-peaks[i],row=7*Math.floor(y/7)+[0,3,6][Math.round((y%7)/3)];
+   for(let k=6;k<=8;k++)dot(i*10+k,row)
+  }
+ }
+}
+function tank(dot,t){
+ for(let i=0;i<2;i++){
+  const x=Math.floor((t*(i?10:14)+[18,46][i])%114)-11;
+  const fish=['0000111000','1001111100','1111111011','1111111111','1001111100','0000111000'];
+  fish.forEach((r,y)=>{for(let j=0;j<r.length;j++)if(r[j]==='1'&&!(j===0&&Math.sin(t*12+i)>0))dot(i?99-x-j:x+j,7*i+y+(Math.sin(t*2+i)>0?1:0))})
+ }
+ for(let i=0;i<2;i++){
+  let x=[17,82][i]+Math.round(Math.sin(t*3+i)),y=13-Math.floor((t*5+i*5)%14);
+  dot(x,y);dot(x+1,y)
+ }
+}
+let planes=[],feed=false,loading=false,failure=false,updated=0,poll,request,origin;
+function traffic(rows){
+ return rows.filter(a=>a&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)&&a.alt_baro!=='ground'&&!(a.seen_pos>90)).map(a=>{
+  const distance=60*Math.hypot(a.lat-origin[0],((a.lon-origin[1]+540)%360-180)*Math.cos(origin[0]*Math.PI/180));
+  return {name:String(a.flight?.trim?.()||a.r||a.hex||'UNKNOWN').toUpperCase().replace(/[^A-Z0-9 -]/g,'').slice(0,8),distance,alt:Number.isFinite(a.alt_baro)?Math.round(a.alt_baro):null,kn:Number.isFinite(a.gs)?Math.round(a.gs):null}
+ }).sort((a,b)=>a.distance-b.distance)
+}
+async function refresh(){
+ const ctrl=request=new AbortController(),alarm=setTimeout(()=>ctrl.abort(),10000);loading=true;
+ try{
+  const r=await fetch('https://api.adsb.lol/v2/point/'+origin.join('/'),{signal:ctrl.signal,cache:'no-store',referrerPolicy:'no-referrer'});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const json=await r.json();if(ctrl!==request)return;
+  planes=traffic(json.ac||json.aircraft);updated=Date.now();failure=false;
+  $('flightState').textContent=planes.length+' aircraft • '+new Date().toLocaleTimeString()+' • ADSB.lol'
+ }catch(e){if(ctrl===request){failure=true;planes=[];$('flightState').textContent='Feed unavailable • retry in 30s • '+e.message}}
+ finally{clearTimeout(alarm);if(ctrl===request){loading=false;poll=setTimeout(refresh,30000)}}
+}
+function stopFeed(){
+ clearTimeout(poll);request?.abort();request=null;feed=failure=loading=false;planes=[];updated=0;
+ $('flightState').textContent='Demo aircraft • live feed off'
+}
+$('live').onclick=()=>{
+ for(const k of ['lat','lon','radius'])if(!$(k).value||!$(k).checkValidity()){$('flightState').textContent='Check latitude, longitude and radius.';return}
+ stopFeed();origin=[+Number($('lat').value).toFixed(2),+Number($('lon').value).toFixed(2),+$('radius').value];
+ feed=true;$('flightState').textContent='Looking for aircraft…';choose(8);refresh()
+};
+$('stop').onclick=stopFeed;
+$('locate').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{
+ stopFeed();$('lat').value=p.coords.latitude.toFixed(2);$('lon').value=p.coords.longitude.toFixed(2)
+},()=>{$('flightState').textContent='Location unavailable. Enter coordinates manually.'});
+function aircraft(dot,print,t){
+ const a=feed?planes[Math.floor(t/6)%planes.length]:{name:'DEMO',distance:8.4,alt:21400,kn:375};
+ if(!a||feed&&Date.now()-updated>90000){
+  print(0,'ADSB.LOL   '+origin[2]+' NM');print(20,failure?'FEED OFFLINE':loading?'SCANNING SKY':!a?'NO AIRCRAFT':'STALE DATA');return
+ }
+ print(0,(a.name+' '+a.distance.toFixed(1)+'NM').slice(0,15));
+ print(20,((a.alt??'---')+' FT   '+(a.kn??'---')+' KT').slice(0,20));
+ const x=75+Math.floor((t%6)*3);
+ ['0010000','0001000','1000100','1111111','1000100','0001000','0010000'].forEach((r,y)=>{for(let j=0;j<7;j++)if(r[j]==='1')dot(x+j,y)})
+}
+window.addEventListener('pagehide',()=>{stopSound();stopFeed()});
+
 function scene(m,t){
  let pixels=new Uint8Array(1400),cells=Array(40).fill(32);
  function dot(x,y){x=Math.round(x);y=Math.round(y);if(x>=0&&x<100&&y>=0&&y<14)pixels[y*100+x]=1}
@@ -33,7 +202,11 @@ function scene(m,t){
  print(0,'ON AIR   '+new Date().toTimeString().slice(0,8));let s=$('msg').value.toUpperCase().replace(/[^ -~]/g,'?')+'     ',i=Math.floor(t*4)%s.length;print(20,s.repeat(6).slice(i,i+20))
  }else if(m===3){
  for(let x=0;x<100;x++){let y=6.5+5.8*Math.sin(x*Math.PI/7.5-t*(20/3));dot(x,y);dot(x,y+.6)}
- }else for(let i=0;i<40;i++)for(let j=0;j<7;j++)dot(i%20*5+(j<5?j:j-2),Math.floor(i/20)*7+(j<5?j:6))
+ }else if(m===5)clock(dot,print);
+ else if(m===6)spectrum(dot,print,t);
+ else if(m===7)tank(dot,t);
+ else if(m===8)aircraft(dot,print,t);
+ else for(let i=0;i<40;i++)for(let j=0;j<7;j++)dot(i%20*5+(j<5?j:j-2),Math.floor(i/20)*7+(j<5?j:6))
  return {pixels,cells}
 }
 // Convert a 100 x 14 bitmap into shared tiles. Keep frequent patterns, approximate overflow by Hamming distance.
@@ -110,9 +283,11 @@ function glyph(c){if(c>=246)return ram[c-246];if(!font[c]){g.clearRect(0,0,5,7);
 function draw(cells){ctx.clearRect(0,0,1200,170);cells.forEach((c,i)=>{let s=glyph(c);for(let j=0;j<35;j++){ctx.fillStyle=s[j]=='1'?'#89ffdf':'#112929';ctx.fillRect(i%20*60+j%5*10+6,Math.floor(i/20)*90+Math.floor(j/5)*10+6,8,8)}})}
 let cursorPending=true;
 $('cursor').onchange=()=>{cursorPending=true};
-function reset(){ram=[];prev=[];age.fill(0);cursorPending=true}
+function reset(){sentLevel=0;ram=[];prev=[];age.fill(0);cursorPending=true}
 async function transmit(out){
+ const level=brightness();
  if(!writer)return;
+ if(sentLevel!==level){out.unshift(0x19,0x30,255,8-level);sentLevel=level;bytes+=4}
  if(cursorPending){out.unshift($('cursor').checked?0x0f:0x0e);cursorPending=false;bytes++}
  if(out.length)try{await writer.write(Uint8Array.from(out))}catch(e){await closePort();$('status').textContent=e.message}
 }
@@ -122,7 +297,7 @@ $('link').onclick=async()=>{let b=$('link');b.disabled=true;try{if(port)return a
 let wireEnd=0,frameDue=0;
 async function tick(){
  let now=performance.now(),dt=now-last;last=now;
- if(!paused){t+=Math.min(dt,150)/1000;let {out,cells,n}=compile(scene(mode,t));draw(cells);frames++;bytes+=out.length;
+ if(!paused||!prev.length){if(!paused){t+=Math.min(dt,150)/1000;rotate();}let {out,cells,n}=compile(scene(mode,t));draw(cells);frames++;bytes+=out.length;
  if(now-start>=1000){$('stats').textContent=Math.round(frames*1000/(now-start))+' FPS   ·   '+Math.round(bytes*1000/(now-start))+' / 1920 B/s   ·   '+Math.min(n,10)+' / 10 glyphs   ·   '+Math.max(0,n-10)+' approximated';frames=bytes=0;start=now}
  await transmit(out)
  const interval=1000/+$('rate').value;
