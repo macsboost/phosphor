@@ -11,13 +11,19 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 #tune button{font-size:13px;padding:6px 10px}
 .panel{margin:16px 0}article{padding:2% 3%;margin:10px 0 12px}
 @media(max-width:780px){#tune,#tune.logo{grid-template-columns:1fr 1fr;gap:6px 16px}#tune button{justify-self:end}}
+#tune.word{grid-template-columns:148px repeat(3,minmax(0,1fr)) auto;column-gap:14px}
+#tune.word.logo{grid-template-columns:148px repeat(4,minmax(0,1fr)) auto}
+#tune #wordInput{height:30px;margin:2px 0 0;padding:3px 7px;font:16px monospace;cursor:text}
+@media(max-width:960px){#tune.word,#tune.word.logo{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){#tune.word,#tune.word.logo{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.1</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.2</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
 <section class="transport"><button id="back" aria-label="Previous scene">‹</button><button id="pause">Pause</button><button id="forward" aria-label="Next scene">›</button><label><input type="checkbox" id="auto"> Playlist</label><select id="duration" aria-label="Time per scene"><option value="8">8 sec</option><option value="15" selected>15 sec</option><option value="30">30 sec</option><option value="60">1 min</option></select><small id="next"></small></section>
 <div id="tune">
+<label id="wordLabel" hidden><span id="wordCount"></span>Text<input type="text" id="wordInput" maxlength="10" placeholder="MACSBOOST" title="Up to 10 printable ASCII characters" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
 <label><span id="speedVal"></span><bdi id="speedLabel">Speed</bdi><input id="tempo" type="range" min="25" max="250" step="5"></label>
 <label><span id="limitVal"></span>Brightness cap<input id="limit" type="range" min="1" max="8"></label>
 <label><span id="lengthVal"></span>Playlist time<input id="length" type="range" min="0" max="60" step="1"></label>
@@ -94,7 +100,7 @@ const shows=[
  ['Radar','A rotating sweep with fading contacts.'],
  ['Wormhole','Fly through a twisting polygon tunnel.'],
  ['Chessboard','A rotating checkerboard projected onto the ground.'],
- ['Scatter','MACSBOOST breaks into particles and reforms.'],
+ ['Scatter','Your text breaks into particles and reforms.'],
  ['Scope','An audio-reactive vector oscilloscope.'],
  ['Jet Banner','A jet tows the next headline.'],
  ['Heat Theft','A saucer steals the temperature.'],
@@ -104,11 +110,11 @@ const shows=[
  ['Storm Front','A bolt splits the weather report.'],
  ['Burnout','A race car leaves a message in its wake.'],
  ['World Report','The globe dissolves into the forecast.'],
- ['Barrel Roll','MACSBOOST rolls around its long axis and lands on the opposite row.'],
- ['Domino','Nine letters spin on their own vertical axes, one after another.'],
- ['Swing Doors','Two halves of MACSBOOST fold back from a central hinge.'],
+ ['Barrel Roll','Your text rolls around its long axis and lands on the opposite row.'],
+ ['Domino','Letters spin on their own vertical axes, one after another.'],
+ ['Swing Doors','Two halves of the word fold back from a central hinge.'],
  ['Ripple','A rolling twist carries the letters between rows in a wave.'],
- ['Vortex','The letters spiral out from the center, then settle into MACSBOOST.']
+ ['Vortex','The letters spiral out from the center, then settle into place.']
 ];
 const categories=[
  ['Originals',[0,1,2,3,4,5,6,7,8,9,10]],
@@ -324,27 +330,36 @@ function renderShow(id,t,pix,cells){
    }
   }
  }else if(id===24){
-  const depth=option(id,'depth')/100,bits=raster('MACSBOOST'),a=(1-cos(t*1.2))*1.55,scale=.78+.18*cos(2*t);
-  if(a<.45||a>2.65){text(5,abs(sin(t*2))>.7?0:1,'MACSBOOST');return}
+  const word=wordFor(id),start=floor((20-word.length)/2),center=start*5+(word.length*5-1)/2;
+  const depth=option(id,'depth')/100,a=(1-cos(t*1.2))*1.55,scale=.78+.18*cos(2*t);
+  if(a<.45||a>2.65){text(start,abs(sin(t*2))>.7?0:1,word);return}
+  const bits=wordBits(word),dots=[];
+  let extent=0,height=0;
   for(let x=0;x<bits.length;x++)for(let y=0;y<7;y++)if(bits[x]&(1<<y)){
-   const v=spin([(x-bits.length/2)*scale,y-3,0],.32*sin(a),a,.07*cos(t));
+   const v=spin([(x-(bits.length-1)/2)*scale,y-3,0],.32*sin(a),a,.07*cos(t));
    v[2]*=depth;
-   p(...project(v,45,46,cx,9-5*abs(sin(2*t))))
+   const [dx,dy]=project(v,45,46,0,0);
+   extent=max(extent,abs(dx));height=max(height,abs(dy));dots.push([dx,dy])
   }
+  // Keep the near edge on the glass even at maximum perspective.
+  const fit=min(1,min(center,99-center)/max(1,extent),6.5/max(1,height));
+  const base=clamp(9-5*abs(sin(2*t)),height*fit,13-height*fit);
+  for(const [dx,dy] of dots)p(center+dx*fit,base+dy*fit)
  }else if(id>=51&&id<=55){
   // Leave facing letters in ROM. Only transformed letters need custom slots.
-  const word='MACSBOOST',depth=option(id,'depth')/100;
+  const word=wordFor(id),count=word.length,start=floor((20-count)/2);
+  const centerX=start*5+(count*5-1)/2,depth=option(id,'depth')/100;
   const cycle=t/3.6,back=floor(cycle)%2,phase=frac(cycle);
   const ease=u=>(1-cos(Math.PI*clamp(u)))/2;
-  for(let i=0;i<9;i++){
-   const j=i-4,delay=(back?8-i:i)*.066;
+  for(let i=0;i<count;i++){
+   const j=i-(count-1)/2,delay=count===1?.26:(back?count-1-i:i)*.52/(count-1);
    let u=ease((phase-.16)/.68),x=j*5,y=3,z=0,ax=0,ay=0,az=0;
    if(id===51){
     ax=tau*u;y=6.5+(back?1:-1)*3.5*cos(ax/2);z=4*sin(ax/2)
    }else if(id===52){
     u=ease((phase-.08-delay)/.32);ay=tau*u*(back?-1:1);y=10;z=7*sin(Math.PI*u)
    }else if(id===53){
-    ay=-Math.sign(j)*1.52*sin(Math.PI*u);
+    ay=-(Math.sign(j)||(count===1?1:0))*1.52*sin(Math.PI*u);
     [x,,z]=spin([x,0,0],0,ay,0);y=10
    }else if(id===54){
     u=ease((phase-.08-delay)/.32);
@@ -354,13 +369,13 @@ function renderShow(id,t,pix,cells){
     x=j*(5+5*sin(a/2));y=6.5-(3.5-sin(a/2))*cos(a+j*.72*sin(a/2));
     az=a;z=5*(1+sin(a+j*.72))*sin(a/2)
    }
-   if(u===0||u===1){text(i+5,round((y-3)/7),word[i]);continue}
+   if(u===0||u===1){text(i+start,round((y-3)/7),word[i]);continue}
    const glyph=rom[word.charCodeAt(i)];
    for(let h=-2;h<=2;h++)for(let k=-3;k<=3;k++)if(glyph[h+2]&(1<<(k+3))){
     const [dx,dy,dz]=spin([h,k,0],ax,ay,az);
     const scale=24/(24+depth*(z+dz));
     const center=id===52?x:x*24/(24+depth*z);
-    p(47+center+dx*scale,y+dy*scale)
+    p(centerX+center+dx*scale,y+dy*scale)
    }
   }
  }else if(id===25||id===29||id===30){
@@ -444,10 +459,11 @@ function renderShow(id,t,pix,cells){
    if((floor((u*cos(a)+z*sin(a))/3)+floor((z*cos(a)-u*sin(a)+t*5)/3))&1)p(x,y)
   }
  }else if(id===41){
-  const a=max(0,-cos(t*1.7)),bits=raster('MACSBOOST');
-  if(!a){text(5,1,'MACSBOOST');return}
+  const word=wordFor(id),start=floor((20-word.length)/2),a=max(0,-cos(t*1.7));
+  if(!a){text(start,1,word);return}
+  const bits=wordBits(word);
   for(let i=0;i<bits.length;i++)for(let j=0;j<7;j++)if(bits[i]>>j&1){
-   let k=i*7+j;p(27+i+(rand(k)-.5)*48*a,4+j+(rand(k+123)-.62)*14*a+3*a*a)
+   let k=i*7+j;p(start*5+i+(rand(k)-.5)*48*a,4+j+(rand(k+123)-.62)*14*a+3*a*a)
   }
  }else if(id===42){
   let last;
@@ -489,10 +505,31 @@ function option(id,k){
 function saveTune(){
  try{localStorage.setItem('phosphorScenes',JSON.stringify(settings))}catch{}
 }
+let redraw=false;
+function printable(s){
+ return typeof s==='string'?s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^ -~]/g,'').slice(0,10):''
+}
+function wordFor(id){return printable(settings[id]?.word).trim()||'MACSBOOST'}
+function wordBits(word){return Array.from(word,c=>rom[c.charCodeAt(0)]).flat()}
+function showWord(value){
+ if($('wordInput').value!==value)$('wordInput').value=value;
+ $('wordCount').textContent=value.length+'/10'
+}
+$('wordInput').oninput=()=>{
+ const value=printable($('wordInput').value);
+ showWord(value);
+ (settings[tuneId]??={}).word=value.trim()||'MACSBOOST';
+ redraw=true;saveTune()
+};
+$('wordInput').onblur=()=>showWord(wordFor(tuneId));
+$('wordInput').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 function syncTune(id){
  tuneId=id;
  const logo=categories[6][1].includes(id);
- $('tune').hidden=id===4;$('tune').className=logo?'logo':'';
+ const editable=logo||id===41;
+ $('tune').hidden=id===4;$('tune').className=logo?'word logo':editable?'word':'';
+ $('wordLabel').hidden=!editable;
+ if(editable)showWord(wordFor(id));
  $('depthLabel').hidden=!logo;
  $('speedLabel').textContent=id===5?'Digit roll':id===6?'Demo speed':'Speed';
  $('tempo').min=id===5?100:25;
@@ -505,7 +542,7 @@ function syncTune(id){
 for(const k of Object.keys(defaults))$(k).oninput=()=>{
  (settings[tuneId]??={})[k]=+$(k).value;syncTune(tuneId);saveTune()
 };
-$('resetTune').onclick=()=>{delete settings[tuneId];syncTune(tuneId);saveTune()};
+$('resetTune').onclick=()=>{delete settings[tuneId];redraw=true;syncTune(tuneId);saveTune()};
 function showGroup(index){
  category=index;
  [...$('categories').children].forEach((b,j)=>b.classList.toggle('selected',j===index));
@@ -556,7 +593,7 @@ try{
 document.addEventListener('change',remember);
 let weatherTurn=0,newsTurn=0;function weatherCut(){return [50,48,44][weatherTurn%3]}
 function rotate(){
- if(document.querySelector?.('#tune input:active'))return
+ if(document.activeElement===$('wordInput')||document.querySelector?.('#tune input:active'))return
  if(transition){
   if(!$('auto').checked||!$('cuts').checked||motion>=transition.seconds){choose(transition.to)}
   return
@@ -1155,7 +1192,7 @@ $('link').onclick=async()=>{let b=$('link');b.disabled=true;try{if(port)return a
 let wireEnd=0,frameDue=0;
 async function tick(){
  let now=performance.now(),dt=now-last;last=now;
- if(!paused||!prev.length){if(!paused){const elapsed=Math.min(dt,150)/1000;t+=elapsed;motion+=elapsed*option(tuneId,'tempo')/100;rotate();}const frame=scene(transition?.clip??mode,motion);let {out,cells,n}=compile(frame);draw(cells);frames++;bytes+=out.length;
+ if(!paused||!prev.length||redraw){redraw=false;if(!paused){const elapsed=Math.min(dt,150)/1000;t+=elapsed;motion+=elapsed*option(tuneId,'tempo')/100;rotate();}const frame=scene(transition?.clip??mode,motion);let {out,cells,n}=compile(frame);draw(cells);frames++;bytes+=out.length;
  if(now-start>=1000){$('audioBadge').textContent=fft?'LIVE AUDIO':'DEMO AUDIO';$('stats').textContent=Math.round(frames*1000/(now-start))+' FPS   ·   '+Math.round(bytes*1000/(now-start))+' / 1920 B/s   ·   '+Math.min(n,10)+' / 10 glyphs   ·   '+(frame.reduced??Math.max(0,n-10))+' approximated'+([2,9,10].includes(mode)?'   ·   '+cells.slice(20).filter(v=>v>32&&v<246).length+' built-in':'');frames=bytes=0;start=now}
  await transmit(out)
  const interval=1000/+$('rate').value;
