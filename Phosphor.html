@@ -13,20 +13,22 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 @media(max-width:780px){#tune,#tune.logo{grid-template-columns:1fr 1fr;gap:6px 16px}#tune button{justify-self:end}}
 #wordTools{grid-column:1/-1;display:flex;gap:10px;align-items:end}
 #wordTools[hidden]{display:none}
-#wordLabel{width:220px;max-width:100%}
-#tune #wordInput{height:32px;margin:2px 0 0;padding:3px 7px;font:16px monospace;cursor:text}
+#wordTools label{width:220px;max-width:100%}
+@media(max-width:650px){#wordTools{flex-wrap:wrap}#wordTools label{width:100%}#tune #wordTools input{font-size:16px}}
+#tune #wordTools input{height:32px;margin:2px 0 0;padding:3px 7px;font:16px monospace;cursor:text}
 #applyWord{white-space:nowrap;background:#16342f;border-color:#62ad9c;color:#95ffdf;height:32px}
 #applyWord:hover{background:#27564e}
-@media(max-width:400px){#tune #wordInput{font-size:14px}#wordTools{gap:6px}#tune #applyWord{padding:4px 6px}}
+@media(max-width:400px){#tune #wordTools input{font-size:14px}#wordTools{gap:6px}#tune #applyWord{padding:4px 6px}}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.3</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.4</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
 <section class="transport"><button id="back" aria-label="Previous scene">‹</button><button id="pause">Pause</button><button id="forward" aria-label="Next scene">›</button><label><input type="checkbox" id="auto"> Playlist</label><select id="duration" aria-label="Time per scene"><option value="8">8 sec</option><option value="15" selected>15 sec</option><option value="30">30 sec</option><option value="60">1 min</option></select><small id="next"></small></section>
 <div id="tune">
-<div id="wordTools" hidden><label id="wordLabel"><span id="wordCount"></span>Text<input type="text" id="wordInput" maxlength="20" placeholder="MACSBOOST" title="Up to 20 printable ASCII characters" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
-<button id="applyWord" title="Copy only the text to all six MACSBOOST animations" aria-live="polite">Apply to all</button></div>
+<div id="wordTools" hidden><label id="wordLabel"><span id="wordCount"></span><bdi id="firstLabel">Line 1</bdi><input type="text" id="wordInput" maxlength="20" placeholder="MACSBOOST" title="Up to 20 printable ASCII characters" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+<label id="secondLabel"><span id="secondCount"></span>Line 2<input type="text" id="secondInput" maxlength="20" placeholder="Optional flip side" title="Leave blank for one message" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+<button id="applyWord" title="Copy both lines to all six MACSBOOST animations" aria-live="polite">Apply to all</button></div>
 <label><span id="speedVal"></span><bdi id="speedLabel">Speed</bdi><input id="tempo" type="range" min="25" max="250" step="5"></label>
 <label><span id="limitVal"></span>Brightness cap<input id="limit" type="range" min="1" max="8"></label>
 <label><span id="lengthVal"></span>Playlist time<input id="length" type="range" min="0" max="60" step="1"></label>
@@ -333,13 +335,15 @@ function renderShow(id,t,pix,cells){
    }
   }
  }else if(id===24){
-  const word=wordFor(id),start=floor((20-word.length)/2),center=start*5+(word.length*5-1)/2;
-  const depth=option(id,'depth')/100,a=(1-cos(t*1.2))*1.55,scale=.78+.18*cos(2*t);
+  // Show the inside face upright once the sign passes edge-on.
+  const second=secondFor(id),angle=(1-cos(t*1.2))*1.55,reverse=second&&angle>Math.PI/2;
+  const word=reverse?second:wordFor(id),start=floor((20-word.length)/2),center=start*5+(word.length*5-1)/2;
+  const depth=option(id,'depth')/100,a=angle,scale=.78+.18*cos(2*t);
   if(a<.45||a>2.65){text(start,abs(sin(t*2))>.7?0:1,word);return}
   const bits=wordBits(word),dots=[];
   let extent=0,height=0;
   for(let x=0;x<bits.length;x++)for(let y=0;y<7;y++)if(bits[x]&(1<<y)){
-   const v=spin([(x-(bits.length-1)/2)*scale,y-3,0],.32*sin(a),a,.07*cos(t));
+   const v=spin([(x-(bits.length-1)/2)*scale,y-3,0],.32*sin(a),reverse?a-Math.PI:a,.07*cos(t));
    // Limit near-plane distortion on a full-width rotating sign.
    v[2]*=min(depth,32/max(1,bits.length*.5*scale));
    const [dx,dy]=project(v,45,46,0,0);
@@ -351,7 +355,10 @@ function renderShow(id,t,pix,cells){
   for(const [dx,dy] of dots)p(center+dx*fit,base+dy*fit)
  }else if(id>=51&&id<=55){
   // Leave facing letters in ROM. Only transformed letters need custom slots.
-  const word=wordFor(id),count=word.length,start=floor((20-count)/2);
+  // Align both faces on one cell grid, even when the lengths differ.
+  const first=wordFor(id),second=secondFor(id),count=max(first.length,second.length),start=floor((20-count)/2);
+  const align=s=>(' '.repeat(floor((20-s.length)/2)-start)+s).padEnd(count);
+  const faces=second?[align(first),align(second)]:[first,first];
   const centerX=start*5+(count*5-1)/2,depth=option(id,'depth')/100;
   // Keep the moving band within the custom glyph budget on long signs.
   const wide=count>10,stagger=id===52||id===54;
@@ -383,6 +390,16 @@ function renderShow(id,t,pix,cells){
     const spread=clamp((min(centerX,99-centerX)-4)/max(1,(count-1)/2)-5,-2,5);
     x=j*(5+(wide?min(spread,5-(count-10)*.7):spread)*sin(a/2));y=6.5-(3.5-sin(a/2))*cos(a+j*.72*sin(a/2));
     az=a;z=5*(1+sin(a+j*.72))*sin(a/2)
+   }
+   // Each letter changes face at its own hinge point during staggered flips.
+   const word=faces[u<.5?back:1-back];
+   if(word[i]===' ')continue;
+   if(second){
+    const hinge=Math.PI*(u<.5?u:u-1);
+    if(id===51||id===54)ax=hinge*(id===54&&back?-1:1);
+    if(id===52)ay=hinge*(back?-1:1);
+    if(id===53&&j===0)ay=hinge;
+    if(id===55)ay=hinge
    }
    if(u===0||u===1){text(i+start,round((y-3)/7),word[i]);continue}
    const glyph=rom[word.charCodeAt(i)];
@@ -526,10 +543,12 @@ function printable(s){
  return typeof s==='string'?s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^ -~]/g,'').slice(0,20):''
 }
 function wordFor(id){return printable(settings[id]?.word).trim()||'MACSBOOST'}
+function secondFor(id){return printable(settings[id]?.second).trim()}
 function wordBits(word){return Array.from(word,c=>rom[c.charCodeAt(0)]).flat()}
-function showWord(value){
- if($('wordInput').value!==value)$('wordInput').value=value;
- $('wordCount').textContent=value.length+'/20'
+function showWord(value,key='word'){
+ const input=$(key+'Input');
+ if(input.value!==value)input.value=value;
+ $(key+'Count').textContent=value.length+'/20'
 }
 const logoIds=categories.find(([name])=>name==='MACSBOOST')[1];
 let feedbackTimer;
@@ -538,20 +557,23 @@ function clearFeedback(){
 }
 $('applyWord').onclick=()=>{
  if(!logoIds.includes(tuneId))return;
- const word=wordFor(tuneId);
- for(const id of logoIds)(settings[id]??={}).word=word;
+ const pair={word:wordFor(tuneId),second:secondFor(tuneId)};
+ for(const id of logoIds)Object.assign(settings[id]??={},pair);
  saveTune();clearFeedback();$('applyWord').textContent='Applied to 6';
  feedbackTimer=setTimeout(clearFeedback,1600)
 };
-$('wordInput').oninput=()=>{
- clearFeedback();
- const value=printable($('wordInput').value);
- showWord(value);
- (settings[tuneId]??={}).word=value.trim()||'MACSBOOST';
- redraw=true;saveTune()
-};
-$('wordInput').onblur=()=>showWord(wordFor(tuneId));
-$('wordInput').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+for(const key of ['word','second']){
+ const input=$(key+'Input');
+ input.oninput=()=>{
+  clearFeedback();
+  const value=printable(input.value);
+  showWord(value,key);
+  (settings[tuneId]??={})[key]=value.trim()||(key==='word'?'MACSBOOST':'');
+  redraw=true;saveTune()
+ };
+ input.onblur=()=>showWord(key==='word'?wordFor(tuneId):secondFor(tuneId),key);
+ input.onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
+}
 function syncTune(id){
  tuneId=id;
  const logo=logoIds.includes(id);
@@ -559,6 +581,9 @@ function syncTune(id){
  $('tune').hidden=id===4;$('tune').className=logo?'word logo':editable?'word':'';
  $('wordTools').hidden=!editable;
  $('applyWord').hidden=!logo;
+ $('firstLabel').textContent=logo?'Line 1':'Text';
+ $('secondLabel').hidden=!logo;
+ if(logo)showWord(secondFor(id),'second');
  clearFeedback();
  if(editable)showWord(wordFor(id));
  $('depthLabel').hidden=!logo;
@@ -624,7 +649,7 @@ try{
 document.addEventListener('change',remember);
 let weatherTurn=0,newsTurn=0;function weatherCut(){return [50,48,44][weatherTurn%3]}
 function rotate(){
- if(document.activeElement===$('wordInput')||document.querySelector?.('#tune input:active, #applyWord:active'))return
+ if(document.activeElement===$('wordInput')||document.activeElement===$('secondInput')||document.querySelector?.('#tune input:active, #applyWord:active'))return
  if(transition){
   if(!$('auto').checked||!$('cuts').checked||motion>=transition.seconds){choose(transition.to)}
   return
