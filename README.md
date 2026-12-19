@@ -1,4 +1,4 @@
-# Phosphor 3.3
+# Phosphor 3.4
 
 [Open the controller](https://macsboost.github.io/phosphor/) · [Upgrade an ESP32](bridge/README.md#upgrading-a-saved-show) · [Fresh install](https://macsboost.github.io/phosphor/install.html) · [VFD/IP v1 specification](PROTOCOL.md)
 
@@ -54,7 +54,7 @@ The Wi-Fi updater downloads the Phosphor application and controller directly fro
 
 ## Play automatically on power-up
 
-1. Use **bridge 1.3.0** or newer for all features in this release. Finish USB setup for a new board or [upgrade an existing one](#update-an-existing-esp32).
+1. Use **bridge 1.3.1** or newer for all features in this release. Finish USB setup for a new board or [upgrade an existing one](#update-an-existing-esp32).
 2. On the ESP32’s controller page, open **Display & connection** and verify the display model, IEE suffix if applicable, baud, framing and row order. Check the scenes you want in **Playlist & display**.
 3. For live tickers, select **Weather** or **News** in the playlist and enable **Live feeds** in **Weather, news & scrolling**. Enter the forecast coordinates, city label and units. Choose a news source. The board only fetches selected feeds.
 4. Under **Standalone playback**, set the Wi-Fi status options and click **Save to ESP32**. Wait for confirmation, then close the browser. The show starts immediately and restarts at power-up. Ordinary scenes play even if Wi-Fi is down.
@@ -84,22 +84,32 @@ The ESP32 needs internet access and an accurate clock for HTTPS. After a power l
 
 If an update fails, **CACHE** marks the last good data. The board retries after a minute when connected. Its in-memory cache expires after 30 minutes and clears on power loss. With no usable data the ticker shows its status. Unchecking **Live feeds** and saving stops the requests. Uncheck **Weather** and **News** too if you want to skip those slots entirely. See [feed diagnostics](bridge/README.md#feed-diagnostics) for network requirements and recovery.
 
-## Playing Phosphor 3.3
+## Playing Phosphor 3.4
 
-Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all thirteen featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
+Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all fifteen featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
-There are 61 selectable modes. The playlist can include 59 scenes, including eight interludes. Text board and Dot test stay manual. Some scenes appear in more than one group.
+There are 63 selectable modes. The playlist can include 61 scenes, including eight interludes. Text board and Dot test stay manual. Some scenes appear in more than one group.
 
 | Collection | Scenes |
 | --- | --- |
-| Premiere | Warp Drive, Vector Cube, Double Helix, Night Drive, PHOS, Turbo, Orbit, Liquid, Invasion, Afterburner, Nuclear Orbit, Depth Bounce, Dolphin |
+| Premiere | Warp Drive, Vector Cube, Double Helix, Night Drive, PHOS, Turbo, Orbit, Liquid, Invasion, Afterburner, Nuclear Orbit, Depth Bounce, Dolphin, Shark, Goldfish |
 | Additional 3D scenes | Hyperspace, Torus, Terrain, MACSBOOST, Sound City, Wormhole, Chessboard |
 | MACSBOOST | MACSBOOST, Barrel Roll, Domino, Swing Doors, Ripple, Vortex |
 | Additional characters | Shades, Robot, Reef, Rocket, Skull, Visitor, Dino, Pulse, Saucer, Cat |
 | Additional effects | Plasma, Digital Rain, Radar, Scatter, Scope |
 | Interludes | Jet Banner, Heat Theft, Clockwork, Lunch Break, Bass Ball, Storm Front, Burnout, World Report |
 
-### New in 3.3
+### New in 3.4
+
+**Shark** cruises past with a tall dorsal fin and a sweeping tail, then turns toward the viewer and snaps its jaws. **Goldfish** darts forward, coasts and releases bubbles while its split tail fans out. Each scene takes 12 seconds for a full lap at normal speed.
+
+![Shark above Goldfish on two simulated IEE 20 × 2 displays](Phosphor-fish.gif)
+
+Choose **Premiere**, **3D** or **Characters**. Each fish has its own **Swim depth**, speed, brightness cap and playlist time. At zero depth the fish holds its size on the return pass. Increase depth to make it swim farther into the background.
+
+For standalone playback, [update the ESP32](#update-an-existing-esp32) to bridge 1.3.1. Use **Load settings** before editing an existing show. Select **Shark** and **Goldfish** under **Playlist & display**, then **Save to ESP32**.
+
+### Scenes added in 3.3
 
 Find all three new scenes in **Premiere** and **3D**. Each has its own speed, brightness cap, playlist time and depth slider.
 

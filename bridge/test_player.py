@@ -111,6 +111,26 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.engine.config()["baud"], 19200)
         self.assertFalse(os.path.exists(player.PART))
 
+    async def test_shark_and_goldfish_playlist(self):
+        frames = scene(61) + packet(5, b"SHARK") + scene(62) + packet(60000, b"GOLDFISH")
+        settings = {"61": {"depth": 90, "limit": 3}, "62": {"depth": 125, "limit": 7}}
+        show = playlist(frames, queue=[61, 62], settings=settings, prefs={"light": 8})
+        upload(self.engine, show, stride=1)
+        for invalid in (57, 63):
+            with self.assertRaisesRegex(ValueError, "scene list"):
+                upload(self.engine, playlist(frames, queue=[61, invalid]))
+            with self.assertRaisesRegex(ValueError, "scene marker"):
+                upload(self.engine, playlist(scene(invalid) + packet(), queue=[62]))
+        await self.start()
+        for _ in range(100):
+            if b"GOLDFISH" in self.board.writes:
+                break
+            await asyncio.sleep(0.01)
+        self.assertEqual(self.engine.config()["queue"], [61, 62])
+        self.assertEqual(self.engine.config()["settings"], settings)
+        self.assertEqual(self.board.writes, [bytes([25, 48, 255, 5]), b"SHARK",
+                                             bytes([25, 48, 255, 1]), b"GOLDFISH"])
+
     async def test_interrupted_and_capacity(self):
         self.engine.begin(600, 0)
         self.engine.append(self.original)

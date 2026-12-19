@@ -4,7 +4,7 @@ const items={},el=id=>items[id]??={children:[],append(){},getContext(){},style:{
 const doc={getElementById:el,createElement:()=>({style:{},append(){},getContext(){}}),addEventListener(){}};
 const source=fs.readFileSync(__dirname+'/Phosphor.html','utf8').split('<script>')[1].split('}tick()')[0]+'}';
 const app=new Function('window','document',source+`
- return {families,outputFrame,choose,reset,crawl:()=>crawl,romDots,vfdDefine,glyphCapacity,renderPlaylist,
+ return {names,families,outputFrame,choose,reset,crawl:()=>crawl,romDots,vfdDefine,glyphCapacity,renderPlaylist,
   set(d,geometry,order){
    $('family').value=d.id;$('geometry').value=geometry;$('baud').value=d.baud;
    $('framing').value=d.formats[0];$('rowOrder').value=order;applyDisplay()
@@ -100,7 +100,7 @@ function simulator(id,w,h){
     assert.deepEqual(shown,r.cells);
     return r
    }
-   for(let m=0;m<61;m++){
+   for(const m of app.names.keys()){
     if(m===57)continue;
     app.choose(m);
     for(const time of [0,.37,.62,1.18,1.75,2.23])frame(m,time)
@@ -129,7 +129,7 @@ function simulator(id,w,h){
   const output={family:d.id,geometry,baud:d.baud,framing:d.formats[0]};
   const prefs={customGlyphs:true,msg:'HERE COMES THE SUN',duration:1,rate:10,speed:16,cuts:false};
   const records=[];
-  await app.renderPlaylist({queue:[12,24,1,3],prefs,output},(ms,data)=>{if(data.length)records.push(data)});
+  await app.renderPlaylist({queue:[12,24,1,3,61,62],prefs,output},(ms,data)=>{if(data.length)records.push(data)});
   const initial=loads;
   for(let lap=0;lap<2;lap++)for(const bytes of records)check(bytes);
   assert(loads>initial)

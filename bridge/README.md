@@ -1,4 +1,4 @@
-# Phosphor ESP32 bridge 1.3.0
+# Phosphor ESP32 bridge 1.3.1
 
 The ESP32 serves the Phosphor controller and drives the VFD on UART1. Use a browser to edit a [power-up playlist](../README.md#play-automatically-on-power-up) or take live control. After saving, the ESP32 loops the show from flash and fetches weather and headlines over Wi-Fi. Ordinary animation continues offline.
 
@@ -31,7 +31,7 @@ The trial needs a Wi-Fi address and, if there is a show, successful playback sta
 
 An unusually large older show can leave too little room for USB migration, a later Wi-Fi update or a replacement show. If the space check fails, the existing show stays in place. Use **Load settings**, record the original selections and shorten the playlist or reduce the frame limit. Save the smaller version and retry. If the old and new shows cannot fit together, **Clear saved show** is destructive. Only use it if you can recreate the show from your own copy.
 
-The saved sequence keeps its original scenes and settings. To add [Nuclear Orbit, Depth Bounce or Dolphin](../README.md#new-in-33), use **Load settings**, check the new scenes in **Playlist & display**, then **Save to ESP32**. For a show from 1.1.0, enable **Live feeds** and save again in the updated controller to replace recorded weather and news with live tickers.
+The saved sequence keeps its original scenes and settings. To add [Shark or Goldfish](../README.md#new-in-34), use **Load settings**, check the new scenes in **Playlist & display**, then **Save to ESP32**. For a show from 1.1.0, enable **Live feeds** and save again in the updated controller to replace recorded weather and news with live tickers.
 
 ## Installation
 

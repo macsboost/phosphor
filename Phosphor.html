@@ -58,7 +58,7 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 #showProgress{width:100%;height:9px;accent-color:#89eed7}
 #displaySetup #shareQueue{width:auto;margin:0 4px 0 0}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.3</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.4</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
@@ -311,13 +311,15 @@ const shows=[
  ['Text board','Enter one line per row. This manual scene follows the selected display layout.'],
  ['Nuclear Orbit','Three electrons sweep around a radiation trefoil on tilted paths.'],
  ['Depth Bounce','A spinning ball rebounds off the floor, side walls and far wall of a perspective court.'],
- ['Dolphin','A dolphin beats its flukes, banks at each end and swims back through deeper water.']
+ ['Dolphin','A dolphin beats its flukes, banks at each end and swims back through deeper water.'],
+ ['Shark','A reef shark cuts through the water, banks and snaps its jaws on the next pass.'],
+ ['Goldfish','A fantail goldfish darts, coasts and blows bubbles that drift to the surface.']
 ];
 const categories=[
  ['Originals',[0,1,2,3,4,5,56,6,7,8,9,10]],
- ['Premiere',[11,12,13,14,15,16,17,18,19,20,58,59,60]],
- ['3D',[11,12,13,14,16,17,21,22,23,24,36,39,40,58,59,60]],
- ['Characters',[15,19,25,26,27,28,29,30,31,32,33,34,60]],
+ ['Premiere',[11,12,13,14,15,16,17,18,19,20,58,59,60,61,62]],
+ ['3D',[11,12,13,14,16,17,21,22,23,24,36,39,40,58,59,60,61,62]],
+ ['Characters',[15,19,25,26,27,28,29,30,31,32,33,34,60,61,62]],
  ['Effects',[18,20,35,36,37,38,39,40,41,42,58,59]],
  ['Interludes',[43,44,45,46,47,48,49,50]],
  ['MACSBOOST',[24,51,52,53,54,55]]
@@ -479,6 +481,97 @@ function dolphin(t,p,line,text,depth){
  p(X(26),Y(26,-2.8),0);
  if(abs(span)>.65)line(X(27),Y(27,0),X(31),Y(31,0),0)
 }
+// Each cross section has a dorsal edge, belly and half-width. Project its
+// elliptical slices onto the two rows as the fish banks around the tank.
+const sharkHull=[[-9,-.6,.6,.6],[-6,-1.3,1,1],[-1,-2,2,2.1],[4,-3,3,3.5],
+ [8,-3.4,3.4,4],[11,-2.75,2.9,3.4],[14,-1.5,2.1,2],[16,-.25,.1,.3]];
+const goldfishHull=[[-4,-.5,.5,1],[-2,-3,3,2.9],[1,-4.8,4.5,4],[5,-5.2,5.2,5],
+ [8,-4.4,4.4,4.2],[10,-2.7,3,2.8],[11,-.9,1,.7]];
+function fishPose(t,gold,depth){
+ const phase=t*tau/12,a=phase-(gold ? .15*sin(6*phase) : 0);
+ const dx=cos(a),dz=(gold ? .27 : .35)*sin(a),norm=hypot(dx,dz);
+ const x=49.5+(gold?35:32)*sin(a),y=gold?6.6+.65*sin(4*phase):7+.18*sin(3*phase);
+ const scale=1/(1+(gold ? .185 : .21)*depth*(1-dx));
+ return {x,y,scale,c:dx/norm,s:dz/norm,beat:phase*(gold?17:11)}
+}
+function swimmer(t,p,line,depth,gold){
+ const {x,y,scale,c,s,beat}=fishPose(t,gold,depth);
+ const side=abs(c),dir=c<0?-1:1,profile=gold?goldfishHull:sharkHull;
+ const X=(u,z=0)=>x+scale*(u*c-z*s),Y=v=>y+v*scale;
+ const stroke=(a,b,d,e,lit=1)=>line(X(a),Y(b),X(d),Y(e),lit);
+ // Tail beats travel outwards. Shortening the reach as the tail sweeps
+ // sideways keeps it attached when the broadside view turns end-on.
+ const root=profile[0][0],reach=gold?8:6.5;
+ for(let i=0;i<=20;i++){
+  const f=i/20,w=sin(beat-1.25*f),z=f*f*w*(gold?3:4.2);
+  const u=root-reach*f*(1-.31*w*w),xx=X(u,z);
+  const wave=f*(gold?1.2:.54)*cos(beat-1.25*f);
+  for(const k of [-1,1]){
+   const span=gold?(.52+4.8*sin(f*1.85)+.42*w*k):(.35+f*(k===-1?6:4.7));
+   const gap=gold?max(0,(f-.36)*4):max(0,(f-.42)*(k<0?8:6));
+   line(xx,Y(wave+k*gap),xx,Y(wave+k*span))
+  }
+ }
+ if(!gold){
+  for(let u=-2;u<=4;u+=.5)stroke(u,-1.5,u,-7+(u+2)*.8);
+ }else{
+  for(let u=-2;u<=3;u+=.5)stroke(u,-1,u,-6+.31*(u+1)+.39*sin(beat+u*.7));
+ }
+ // The pectoral fins spread to either side when seen from the front.
+ for(const k of [-1,1]){
+  const tip=gold?-1+1.5*sin(beat):-2,span=gold?7:10;
+  for(let u=1;u<=5;u+=.5)
+   line(X(u,k*(.8+u*.75)),Y(2.2-u*.43),X(tip,k*span),Y(gold?5.6+.64*cos(beat):6+.36*sin(beat)))
+ }
+ for(let i=1;i<profile.length;i++){
+  const [u0,a,b,r]=profile[i-1],[u1,d,e,h]=profile[i];
+  for(let u=u0;u<u1;u+=.5){
+   const f=(u-u0)/(u1-u0),top=a+(d-a)*f,bottom=b+(e-b)*f;
+   for(let j=Math.ceil(Y(top)-.5);j<=Y(bottom)+.5;j++){
+    const v=clamp((2*(j-y)/scale-top-bottom)/(bottom-top),-1,1);
+    const radius=(r+(h-r)*f)*Math.sqrt(1-v*v);
+    line(X(u,-radius),j,X(u,radius),j)
+   }
+  }
+ }
+ if(gold){
+  // A dark eye with a pinpoint glint and a curved gill cover.
+  if(side>.62){
+   const eye=round(X(7,-dir*1.25)),ey=round(Y(-1.8));
+   const r=scale>.82&&side>.83?1:0;
+   for(let j=-1;j<=r;j++)for(let i=-1;i<=r;i++)if(!r||i!==-1||j!==-1)p(eye+dir*i,ey+j,0);
+   stroke(3,-1,2,1,0);stroke(2,1,3,3,0);
+   stroke(10,1,11.5,.5+.5*sin(beat),0);
+   for(let k of [-1,1])stroke(-6,k*1.15,-9,k*2.7+.5*sin(beat),0)
+  }else if(s<0){
+   for(const k of [-1,1])p(X(7,k*2.6),Y(-1),0);
+   line(X(10)-1,Y(1),X(10)+1,Y(1),0)
+  }
+  // Bubbles stay at the point of exhalation while their maker swims on.
+  for(let n=0;n<2;n++){
+   const age=(t+12+.35-.38*n)%2;
+   if(age>1.03)continue;
+   const at=fishPose(t-age,true,depth);
+   if(abs(at.c)<.65)continue;
+   const bx=round(at.x+Math.sign(at.c)*(11*at.scale+3+1.8*sin(5*age+n))),by=round(at.y-8*age);
+   if(abs(bx-x)<(by<3?9:12)*scale||bx<1||bx>98)continue;
+   if(n)p(bx,by);
+   else{p(bx-1,by);p(bx+1,by);p(bx,by-1);p(bx,by+1)}
+  }
+ }else{
+  const bite=clamp((sin(beat*6/11)+.35)*1.45);
+  if(side>.61){
+   for(let u=9;u<15.5;u+=.5)stroke(u,1.1-bite*(u-9)*.24,u,1.1+bite*(u-9)*.16,0);
+   if(bite>.7)for(const u of [11,13])p(X(u),Y(.65),1);
+   p(X(10.5,-dir*1.3),Y(-1.7),0);
+   if(side*scale>.7)for(let u=4;u<=6;u+=2)stroke(u,-.7,u-.6,1,0)
+  }else if(s<0){
+   for(const k of [-1,1])p(X(9,k*2.5),Y(-1.2),0);
+   const mx=X(6),w=round(3*scale);
+   for(let i=-w;i<=w;i++)line(mx+i,Y(.4),mx+i,Y(.4+2*bite*(1-i*i/(w*w))),0)
+  }
+ }
+}
 function renderShow(id,t,pix,cells){
  const energy=soundLevels(t),bass=(energy[0]+energy[1]+energy[2])/3,vol=energy.reduce((a,b)=>a+b,0)/20;
  const now=offlineStamp??performance.now(),age=(now-activeAt)/1000,beat=sin(t*7),cx=49.5,cy=6.5;
@@ -531,6 +624,7 @@ function renderShow(id,t,pix,cells){
  if(id===58)nuclearOrbit(t,p,line,option(id,'depth')/100);
  else if(id===59)depthBounce(t,p,line,text,option(id,'depth')/100);
  else if(id===60)dolphin(t,p,line,text,option(id,'depth')/100);
+ else if(id===61||id===62)swimmer(t,p,line,option(id,'depth')/100,id===62);
  else if(id===11){
   for(let i=0;i<64;i++){
    const a=i*2.399,z=1-frac(t*.48+rand(i)),r=1/(z+.05)-.94;
@@ -908,7 +1002,7 @@ function syncTune(id){
  clearFeedback();
  if(editable)showWord(wordFor(id));
  $('depthLabel').hidden=!depth;
- $('depthName').textContent=id===58?'Orbit depth':id===59?'Court depth':id===60?'Swim depth':'Perspective';
+ $('depthName').textContent=id===58?'Orbit depth':id===59?'Court depth':id>=60?'Swim depth':'Perspective';
  $('speedLabel').textContent=id===56?'Flip speed':id===5?'Digit roll':id===6?'Demo speed':'Speed';
  $('tempo').min=id===5?100:id===56?60:25;
  for(const k of Object.keys(defaults))$(k).value=option(id,k);
@@ -1430,7 +1524,9 @@ function ticker(id,time,dot,print){
 // Preserve repeated masks, then assign slots to the largest remaining
 // errors. ROM matches are represented directly in character memory.
 function fitFrame(pixels,cells,id,budget=8){
- const groups=new Map(),backdrop=[32,46,39,45,95,124,58,47,92,43,42,61,235,239];
+ // Keep overflow on the fish outlines close to the silhouette. A whole
+ // vertical bar or star in place of a fin tip looks like an isolated flash.
+ const groups=new Map(),backdrop=(id===61||id===62)?[32,95]:[32,46,39,45,95,124,58,47,92,43,42,61,235,239];
  const patterns=backdrop.map(c=>romDots[c]);
  for(let i=0;i<40;i++){
   let bits='';

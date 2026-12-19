@@ -58,6 +58,11 @@ def _header(f):
     return _exact(f, _length(_exact(f, 8)))
 
 
+def _valid_scene(scene):
+    # Text board (57) is live-only. Use the same limits for the queue and markers.
+    return type(scene) is int and 0 <= scene <= 62 and scene != 57
+
+
 def _metadata(raw):
     config = json.loads(raw)
     if not isinstance(config, dict) or config.get("v") != 1:
@@ -72,8 +77,7 @@ def _metadata(raw):
         if not isinstance(config.get(key), dict):
             raise ValueError("invalid playlist settings")
     queue = config.get("queue")
-    if (not isinstance(queue, list) or not queue or
-            any(type(i) is not int or not 0 <= i <= 60 or i == 57 for i in queue)):
+    if not isinstance(queue, list) or not queue or any(not _valid_scene(i) for i in queue):
         raise ValueError("invalid scene list")
     return config
 
@@ -111,7 +115,7 @@ class _Check:
                     break
                 scene = data[pos + 4]
                 if count == MARK:
-                    if scene > 60 or scene == 57 or delay:
+                    if not _valid_scene(scene) or delay:
                         raise ValueError("invalid scene marker")
                 else:
                     allowed = (9, 10) if count == FEED else (5, 56)

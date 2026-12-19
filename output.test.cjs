@@ -13,7 +13,7 @@ class FakeSocket{
 const source=fs.readFileSync(__dirname+'/Phosphor.html','utf8').split('<script>')[1].split('}tick()')[0]+'}';
 const app=new Function('window','document','WebSocket',source+`
  writer={write:bytes=>window.capture(Array.from(bytes))};
- return {families,outputFrame,choose,transmit,wireRate,bridgePort,reset,packetBuilder,crc32,
+ return {names,families,outputFrame,choose,transmit,wireRate,bridgePort,reset,packetBuilder,crc32,
   set(d,geometry,rate,format,order){
    $('family').value=d.id;$('geometry').value=geometry;$('baud').value=rate;
    $('framing').value=format;$('rowOrder').value=order;applyDisplay()
@@ -41,7 +41,7 @@ el('boardText').value='FIRST\nSECOND\nTHIRD\nFOURTH';
   const raw=board.out.slice();await app.transmit(board.out);
   assert.deepEqual(writes.at(-1),d.id==='iee'?[14,25,48,255,0,...raw]:raw);
   assert.equal(app.outputFrame(57,0).out.length,0);
-  for(let m=0;m<61;m++){
+  for(const m of app.names.keys()){
    app.choose(m);
    for(const time of [0,.4,1.75,3.32]){
     const r=app.outputFrame(m,time);
