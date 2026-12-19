@@ -1,7 +1,21 @@
 const fs=require('fs'),assert=require('assert');
 const items={},window={addEventListener(){}},document={addEventListener(){},getElementById:id=>items[id]??={children:[],append(){},style:{},getContext(){},checked:false,value:'TEST'},createElement:()=>({append(){},getContext(){}})};
-function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {spectrumEdges,peaks,hold,mockAudio:bins=>{edges=spectrumEdges(48000,8192);data=bins;fft=bins?{getByteFrequencyData(){}}:null},compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,rom,romCode,romDots,tileAt,wideStrip,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
+function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {flightPose,spectrumEdges,peaks,hold,mockAudio:bins=>{edges=spectrumEdges(48000,8192);data=bins;fft=bins?{getByteFrequencyData(){}}:null},compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,rom,romCode,romDots,tileAt,wideStrip,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
 let app=load('Phosphor.html');
+// Regression for the row jumps in the DAVES GARAGE / MACSBOOST recording.
+for(const [front,rear] of [['DAVES GARAGE','MACSBOOST'],['X','Y'.repeat(20)],['A'.repeat(20),'Z'],['ABC','ABC']]){
+ let x=-1,y=-1,changes=0,prev=front;
+ for(let i=0;i<=192;i++){
+  const a=app.flightPose(i/60,front,rear),b=app.flightPose((384-i)/60,front,rear);
+  assert(a.left>=0&&a.left+a.width<=100&&a.top>=0&&a.top<=7);
+  const center=a.left+(a.width-1)/2;
+  assert(center>=x-1&&a.top>=y&&a.top-y<=1);
+  assert(Math.abs(a.left-b.left)<=1&&Math.abs(a.top-b.top)<=1&&a.width===b.width);
+  if(a.word!==prev){changes++;assert(a.width<=3)}
+  x=center;y=a.top;prev=a.word
+ }
+ assert.equal(changes,front===rear?0:1)
+}
 const $=document.getElementById;
 $('showPeaks').checked=true;$('gain').value='1.3';$('light').value='8';$('night').value='2';$('from').value='22:00';$('until').value='07:00';$('dim').checked=true;
 $('online').checked=true;$('speed').value='16';$('units').value='f';$('place').value='Rock Hill SC';
@@ -164,7 +178,7 @@ if(fps===30){
    const word='Ab1! Xy9+Z0123456789'.slice(0,len).trimEnd().padEnd(len,'W');
    $('wordInput').value=word;$('wordInput').oninput();
    $('depth').min=0;$('depth').max=175;$('depth').value=175;$('depth').oninput();
-   const start=Math.floor((20-len)/2);
+   const start=id===24?0:Math.floor((20-len)/2);
    for(let j=0;j<48;j++){
     global.where=['word',profile,id,len,j];
     const frame=app.scene(id,j/8);
@@ -178,6 +192,16 @@ if(fps===30){
   }
   $('wordInput').value='';$('wordInput').oninput();$('wordInput').onblur();
   assert.equal($('wordInput').value,'MACSBOOST');$('resetTune').onclick()
+ }
+ app.choose(24);
+ $('wordInput').value='DAVES GARAGE';$('wordInput').oninput();
+ $('secondInput').value='MACSBOOST';$('secondInput').oninput();
+ for(let j=0;j<=192;j++){
+  global.where=['flight',profile,j];
+  const result=app.compile(app.scene(24,j/30));decode(result.out);
+  assert.deepEqual(screen,result.cells);assert(screen.some(c=>c!==32));
+  if(j===0||j===192)assert.equal(String.fromCharCode(...screen),'DAVES GARAGE'.padEnd(40));
+  if(j===96)assert.equal(String.fromCharCode(...screen),'MACSBOOST'.padStart(40))
  }
  app.choose(51);$('tempo').max=250;$('tempo').value=150;$('tempo').oninput();
  app.choose(24);$('wordInput').value='0123456789ABCDEFGHIJK';$('wordInput').oninput();
@@ -195,7 +219,7 @@ if(fps===30){
     for(const row of [0,20]){
      const line=String.fromCharCode(...screen.slice(row,row+20));
      if(line.trim()===flip||line.trim()==='0123456789ABCDEFGHIJ'){
-      assert.equal(line.indexOf(line.trim()),Math.floor((20-line.trim().length)/2));
+      assert.equal(line.indexOf(line.trim()),id===24?(row?20-line.trim().length:0):Math.floor((20-line.trim().length)/2));
       held.add(line.trim())
      }
     }
