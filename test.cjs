@@ -141,7 +141,7 @@ if(fps===30){
 }
 if(fps===30){
  let maxBytes=0,seen=0;
- for(let id=11;id<=50;id++){
+ for(let id=11;id<=55;id++){
   app.choose(id);
   const variants=new Set();let lit=0,total=0;
   for(let tick=0;tick<240;tick++){
@@ -174,6 +174,19 @@ app.setOrigin([34,-81]);
 assert.deepEqual(app.traffic([{lat:34,lon:-81,flight:' TEST1 ',alt_baro:13000,gs:190},{lat:34,lon:-81,alt_baro:'ground'}]),[{name:'TEST1',alt:13000,distance:0,kn:190}]);
 $('auto').checked=true;app.choose(4);assert(!$('auto').checked);
 $('auto').checked=true;app.rotate();assert.equal(app.mode(),5);
+for(const [key,max] of Object.entries({tempo:250,limit:8,length:60,depth:175})){
+ $(key).min=0;$(key).max=max
+}
+app.choose(51);
+for(const [key,v] of Object.entries({tempo:150,limit:4,length:6,depth:135})){
+ $(key).value=v;$(key).oninput()
+}
+assert.equal(app.brightness(new Date(2026,1,1,7)),4);
+assert.equal(app.brightness(new Date(2026,1,1,22)),2);
+$('duration').value=15;app.elapsed(7);app.rotate();assert.equal(app.mode(),52);
+assert.equal($('tempo').value,100);assert.equal($('depth').value,100);
+app.choose(51);assert.equal($('tempo').value,150);assert.equal($('depth').value,135);
+$('resetTune').onclick();assert.equal($('length').value,0);
 assert.equal(app.brightness(new Date(2026,1,1,22)),2);assert.equal(app.brightness(new Date(2026,1,1,7)),8);
 (async()=>{
  $('duration').value='8';app.choose(10);app.scene(10,0);app.elapsed(9);app.rotate();assert.equal(app.mode(),10);
@@ -189,5 +202,5 @@ assert.equal(app.brightness(new Date(2026,1,1,22)),2);assert.equal(app.brightnes
  const packets=[];app.setWriter({write:b=>packets.push([...b])});app.reset();
  $('dim').checked=false;await app.transmit([]);await app.transmit([]);$('light').value='2';await app.transmit([]);
  assert.deepEqual(packets,[[14,25,48,255,0],[25,48,255,6]]);
- console.log('PASS • 19,200 animation frames, 84,000 scene frames, 2,000 stress frames, 34,560 clock samples, traffic, playlist, brightness and cursor');
+ console.log('PASS • 21,600 animation frames, 84,000 scene frames, 2,000 stress frames, 34,560 clock samples, traffic, playlist, brightness and cursor');
 })()
