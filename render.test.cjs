@@ -16,7 +16,7 @@ async function compile(queue,overrides={}){
  const info=await app.renderPlaylist(config,(ms,data,clock=0,scene=null)=>{
   assert(Number.isInteger(ms)&&ms>=0&&ms<=65535);
   if(scene!==null)assert(ms===0&&data.length===0);
-  else if(clock)assert([5,56].includes(clock)&&ms>0&&!data.length);
+  else if(clock)assert([5,9,10,56].includes(clock)&&ms>0&&!data.length);
   else{
    assert(ms>0&&data.length<=512);
    assert(ms>=Math.ceil(1000*data.length*(config.output.framing==='8N1'?10:11)/config.output.baud))
@@ -59,9 +59,10 @@ function verifyIEE(records){
  assert(live.info.durationMs>=7000&&live.info.durationMs<7100);verifyIEE(live.records);
  const cuts=await compile([5,9,10,6],{prefs:{...prefs,cuts:true}});
  assert.deepEqual(cuts.markers,[5,50,9,43,10,47,6,45]);
- assert(cuts.records.some(r=>Buffer.from(r.data).includes('NO SAVED WEATHER')));
- const ticker=await compile([9,10,2],{feeds:{9:{items:['SUNNY'],badge:'72F'},10:{items:['LOCAL HEADLINES']}}});
- assert(ticker.info.durationMs>20000);verifyIEE(ticker.records);
+ assert(cuts.records.some(r=>Buffer.from(r.data).includes('WEATHER FEED OFF')));
+ const ticker=await compile([9,10,2],{prefs:{...prefs,online:true}});
+ assert.deepEqual(ticker.records.filter(r=>r.clock).map(r=>[r.clock,r.ms]),[[9,2000],[10,2000]]);
+ assert(ticker.info.durationMs>6000);verifyIEE(ticker.records);
  const standard=await compile([12],{fps:24});
  const reduced=await compile([12],{fps:5});
  assert(reduced.records.length<standard.records.length);

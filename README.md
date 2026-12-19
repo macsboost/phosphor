@@ -1,4 +1,4 @@
-# Phosphor 3.1
+# Phosphor 3.2
 
 [Open the controller](https://macsboost.github.io/phosphor/) · [Program an ESP32](https://macsboost.github.io/phosphor/install.html) · [VFD/IP v1 specification](PROTOCOL.md)
 
@@ -20,12 +20,24 @@ Phosphor turns a serial VFD into an animation and text display. Use desktop Chro
 
 The selectors offer discrete rates for each driver. Verify your hardware revision, electrical interface and command set before connecting. The generic ANSI option requires a compatible terminal emulator in the module. Epson setups requiring active DTR/DSR handshaking may need a different adapter or host.
 
-**Display capabilities.** IEE uses ten custom glyphs, native brightness and cursor control, and pixel-level motion. The additional drivers send printable text and device-specific positioning commands. They use the whole physical grid for Text board, show the time as ordinary digits, scroll tickers by character, and approximate pixel scenes with ASCII shapes. Brightness settings only affect the preview on these drivers. Layout, speed and row order are saved in the current browser origin. The transmission scheduler accounts for start, data, parity and stop bits.
+### Custom characters
+
+Phosphor combines built-in lettering with programmable 5×7 dot patterns for animation and one-pixel scrolling. **Custom characters** is on by default for Epson, Matrix Orbital and Noritake. Turn it off under **Display & connection** if your panel revision needs text mode. IEE always uses its native driver. Generic ANSI always uses text.
+
+| Display | Slots Phosphor uses | How it draws |
+| --- | ---: | --- |
+| [IEE 036X2](https://www.vfdworld.com/techdocs/IEE_03602-122_2x20_VFD.pdf) | 10 | Native glyph mapping A or B, depending on suffix |
+| [Epson DM-D110 / DM-D210](https://download4.epson.biz/sec_pubs/pos/reference_en/escpos_dm/esc_ampersand.html) | 30 | Uses codes 97–126 for patterns, keeping uppercase letters and numbers available |
+| [Matrix Orbital VK series](https://www.matrixorbital.ca/manuals/vk-series/vk162-12-manual?download=166:manual-for-pcb-revision-3-0) | 8 | Writes volatile patterns in slots 0–7 |
+| [Noritake CU40026-TW200A](https://highnessmicro.com/datasheets/CU40026-TW200A.pdf) | 16 | Uses user-defined characters at codes 0xB0–0xBF |
+| Generic ANSI / VT | 0 | Scrolls by character and approximates graphics with text |
+
+Multiple cells can share a pattern. During animation the new drivers keep one slot free to prepare changes before reusing a visible code. Dense scenes may lose detail. **Text board** uses the built-in font across the entire physical layout, including lowercase letters on Epson. Only IEE supports Phosphor's hardware brightness and cursor settings. Actual speed depends on baud, framing, layout and how much of each frame changes.
 
 ## Connect over IP
 
 1. With display power off, check the [wiring guide](bridge/README.md). The default UART1 TX pin is GPIO4. **For RS-232, use a 3.3 V compatible [MAX3232](https://www.ti.com/product/MAX3232) transmitter** between ESP TX and VFD RX. Connect the signal grounds and use the VFD's rated power supply. Never apply RS-232 or 5 V directly to ESP GPIO.
-2. Use the [browser installer](https://macsboost.github.io/phosphor/install.html) over USB on a supported C3 (revision 0.3+) or S3 board with at least 4 MiB of standard SPI flash. Back up existing data first. The merged image replaces the firmware and settings. Choose **Configure Wi-Fi** after installing to set the 2.4 GHz network and TX pin.
+2. Use the [browser installer](https://macsboost.github.io/phosphor/install.html) over USB on a supported C3 (revision 0.3+) or S3 board with at least 4 MiB of standard SPI flash. [Keep a copy of your settings](bridge/README.md#upgrading-a-saved-show) before installing. The merged image replaces the firmware, Wi-Fi settings, pairing token and saved show. Choose **Configure Wi-Fi** after installing to set the 2.4 GHz network and TX pin.
 3. Click **Open controller** after pairing. Alternatively choose **ESP32 / Wi-Fi** on the main site, enter the private IPv4 address and use the USB setup token on the device page. This second route passes display settings to the ESP page. Check **Also transfer playlist** to bring the browser’s current show with you. Use **Go live** for interactive control, or save the playlist as described below. The board's local HTTP page may lack microphone, location and browser audio capture permissions.
 4. Use only on a trusted, isolated LAN. HTTP and WebSocket traffic, including the pairing token, are unencrypted. Keep the device off the public internet. Only one controller can send at once. USB setup can recover the IP or reset the pairing token.
 
@@ -33,24 +45,37 @@ For custom clients see the [VFD/IP v1 protocol](PROTOCOL.md) and [Python sender]
 
 ## Play automatically on power-up
 
-1. Install **bridge 1.1.0** or newer on your C3 or S3 and finish USB setup. Updating an older board replaces its firmware, Wi-Fi configuration and any saved show. Keep a copy of settings you need before flashing.
-2. On the ESP32’s own controller page, open **Display & connection** and verify the display model, IEE suffix if applicable, baud, framing and row order. Use **Playlist & display** to check the scenes you want. Customize text, speed, duration, depth, brightness, transitions and clock options as usual.
-3. Choose **Save to ESP32** under **Standalone playback**. Wait for the saved confirmation. The show starts immediately. Close the browser and leave the ESP32 and VFD powered. After a power cycle, playback starts at the first checked scene without waiting for Wi-Fi.
-4. To edit later, use **Load settings**. Browser edits only replace the saved show when you save again. **Go live** takes temporary control. Disconnect to restart the saved show. **Storage** checks available space. **Clear saved show** disables automatic playback and preserves pairing.
+1. Install **bridge 1.2.0** or newer and finish USB setup. If you already have a saved playlist, [read the upgrade steps first](bridge/README.md#upgrading-a-saved-show).
+2. On the ESP32’s controller page, open **Display & connection** and verify the display model, IEE suffix if applicable, baud, framing and row order. Check the scenes you want in **Playlist & display**.
+3. For live tickers, select **Weather** or **News** in the playlist and enable **Live feeds** in **Weather, news & scrolling**. Enter the forecast coordinates, city label and units. Choose a news source. The board only fetches selected feeds.
+4. Under **Standalone playback**, set the Wi-Fi status options and click **Save to ESP32**. Wait for confirmation, then close the browser. The show starts immediately and restarts at power-up. Ordinary scenes play even if Wi-Fi is down.
+5. To edit later, use **Load settings**. Changes take effect on the board when you save again. **Go live** takes temporary control. Disconnect to restart the saved show. **Storage** checks space and feed status. **Clear saved show** disables automatic playback and preserves pairing.
 
-The browser calculates timed serial commands for all selected animations. The board loops them directly from flash and keeps the editable configuration, including per-scene settings and both MACSBOOST messages. No audio recording, pairing token or Wi-Fi password is included in the playlist. It can include feed locations and messages. Keep the board and its LAN private.
+The browser prepares timed animation frames. The ESP32 reads them from flash and renders clocks and live tickers as the show plays. The saved configuration includes scene settings, both MACSBOOST messages and feed locations. The playlist excludes audio recordings, the pairing token and the Wi-Fi password.
 
 | Scene or setting | What runs on the ESP32 |
 | --- | --- |
 | Animation, marquee and transitions | The saved sequence repeats. Tickers finish their current item. The browser lowers the frame limit if needed to fit. |
 | Clocks and IEE night mode | The board uses its own clock and the UTC offset at save time. It syncs via NTP or an authenticated controller session. After power loss, clocks show a sync notice until time is available. Save again after a daylight saving change. |
-| Weather and news | Labeled snapshots from the time of saving. If unavailable, you can cancel or save an unavailable message. Save again to refresh. |
+| Weather and news | The ESP32 fetches forecasts every 10 minutes and headlines every 5 minutes over Wi-Fi. It finishes a scrolling item before switching. |
 | Audio and aircraft scenes | Demo data. Use browser playback for live inputs. |
 | Text board and Dot test | Manual tools outside the playlist. |
 
 During an upload the previous file stays in flash until the new one passes length, record and checksum checks. If space is tight, shorten the show or reduce the frame limit. Clear the old show first only if you are willing to lose that copy. The [bridge guide](bridge/README.md) covers hardware and recovery.
 
-## Playing Phosphor 3.1
+### Wi-Fi status on the VFD
+
+**At power-up** is off by default. Enable it to see connection progress before the first scene. **Short BOOT press** is on by default. Tap and release BOOT while the board is running to see the network name, connection state, signal strength in dBm, channel and local IP address when available. Playback restarts the current scene after about eight seconds. Save changes with **Save to ESP32**. With a saved show or live control active, **Show Wi-Fi** displays the same information on demand.
+
+Holding BOOT during reset can put the board into programming mode. For pin assignments, timing and troubleshooting, see [Wi-Fi status and the BOOT button](bridge/README.md#wi-fi-status-and-the-boot-button).
+
+### Live feeds without a browser
+
+The ESP32 needs internet access and an accurate clock for HTTPS. After a power loss, it gets the time from NTP or an authenticated browser connection. The weather comes from [Open-Meteo](https://open-meteo.com/) in °F and mph or °C and km/h, using coordinates rounded to two decimals. The city name is just a display label. For news, the ESP32 reads BBC RSS directly or gets the Hacker News front page from [Algolia](https://hn.algolia.com/).
+
+If an update fails, **CACHE** marks the last good data. The board retries after a minute when connected. Its in-memory cache expires after 30 minutes and clears on power loss. With no usable data the ticker shows its status. Unchecking **Live feeds** and saving stops the requests. Uncheck **Weather** and **News** too if you want to skip those slots entirely. See [feed diagnostics](bridge/README.md#feed-diagnostics) for network requirements and recovery.
+
+## Playing Phosphor 3.2
 
 Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
@@ -83,9 +108,9 @@ The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) p
 
 Weather and News are included in Playlist. Select a scene to play it immediately. Marquee, Weather and News move from the far right to the far left across all 100 dots of the bottom row. The top row shows the source and temperature, item count or time. Each step shifts by one dot. The layout checks all five alignments of each word and tries combinations of standard and narrow letters. At most nine cells need programmable glyphs at once, leaving one spare slot. More cells can carry exact matches from the built-in character set. Long tokens can split with a hyphen. The 20 cells cannot all display independent moving glyphs simultaneously. The glass has fixed gaps between character cells. Set the crawl to 8–20 pixels per second and leave the frame limit at 30 or higher. When bandwidth is tight, the crawl slows instead of jumping columns.
 
-Weather and News finish the item in progress before rotating. Marquee resumes on the next visit. Choose Weather, news & scrolling for settings. Live feeds start automatically when shown and can be disabled. Refresh both fetches immediately.
+Weather and News finish the item in progress before rotating. Marquee resumes on the next visit. During browser playback, choose **Weather, news & scrolling** for settings. Live feeds start automatically when shown and can be disabled. **Refresh both** fetches immediately in that browser. The [standalone ESP32 player](#live-feeds-without-a-browser) has its own refresh schedule.
 
-- Weather uses [Open-Meteo](https://open-meteo.com/) with a 10-minute refresh while active. The default is Rock Hill, South Carolina. Coordinates control the forecast and reset after reload. Use my location requires permission. Only coordinates rounded to two decimals go to Open-Meteo.
+- Weather uses [Open-Meteo](https://open-meteo.com/) with a 10-minute refresh while active. The browser defaults to Rock Hill, South Carolina. Coordinates reset after page reload. **Load settings** restores the values saved on the ESP32. **Use my location** requires permission. Only coordinates rounded to two decimals go to Open-Meteo.
 - News checks every five minutes while active. Choose BBC US & Canada, World, Technology or Science via [RSS2JSON](https://rss2json.com/), or Hacker News via [Algolia](https://hn.algolia.com/). Headlines are limited to 220 characters each. Provider caching can affect freshness.
 - On failure, the display marks previously fetched items CACHE and retries after one minute while active. Cached items expire after 30 minutes.
 
@@ -116,6 +141,7 @@ Run the controller tests with Node.js 22 or later. For the bridge and example te
 ```sh
 node test.cjs
 node profiles.test.cjs
+node glyphs.test.cjs
 node output.test.cjs
 node render.test.cjs
 python -m unittest discover -s bridge
@@ -123,4 +149,4 @@ python -m pip install websockets==16.0
 python -m unittest discover -s examples
 ```
 
-Tests cover both IEE glyph mappings, serial updates, clock transitions, text positioning, row order, all scene sizes, protocol matching and loopback communication with a simulated UART. USB programming, Wi-Fi association and physical display behavior require hardware.
+Tests cover both IEE glyph mappings, the other display drivers, serial updates, clock transitions, ticker rendering, feed parsing and refresh, simulated button presses, text positioning, row order, all scene sizes and loopback communication with a simulated UART. USB programming, Wi-Fi association and physical display behavior require hardware.

@@ -58,7 +58,7 @@ input[type=file]{font-size:14px}
 <a href="./install.html?setup" class="button">Configure Wi-Fi →</a>
 </div>
 <output id="available" role="status"></output>
-<p>Choose <strong>Install Phosphor VFD Bridge</strong> in the dialog. When it finishes, close the dialog, reset the board and continue to Configure Wi-Fi. For power-up playlists, update older boards to bridge 1.1.0 or newer. If that version is already installed, skip directly to Configure Wi-Fi.</p>
+<p>Choose <strong>Install Phosphor VFD Bridge</strong> in the dialog. When it finishes, close the dialog, reset the board and continue to Configure Wi-Fi. For live ESP32 tickers and Wi-Fi status, update older boards to bridge 1.2.0 or newer. If that version is already installed, skip directly to Configure Wi-Fi.</p>
 <details>
 <summary>Use a local firmware build</summary>
 <p>Choose a trusted, merged Phosphor image for this chip with a bootloader at offset 0 and application at 0x10000. A local file overrides the published images for this visit.</p>
@@ -85,7 +85,7 @@ input[type=file]{font-size:14px}
 <div class="actions"><button id="save">Save to ESP32</button></div>
 </form>
 <section id="paired" hidden>
-<p>Keep the bridge powered. Open its controller on the same network. Choose your VFD profile, layout and baud rate. Select your scenes and click Save to ESP32 for automatic playback on power-up. The link passes your pairing token to the device page. Keep it private.</p>
+<p>Keep the bridge powered. Open its controller on the same network. Choose your VFD profile, layout and baud rate. Select scenes, set Wi-Fi status options, and click Save to ESP32. With Live feeds selected, the board updates weather and news on its own. The link passes your pairing token to the device page. Keep it private.</p>
 <div class="actions"><a id="open" target="_blank" rel="noopener noreferrer" class="button primary">Open controller ↗</a><code id="address"></code></div>
 </section>
 <details id="manual" hidden>

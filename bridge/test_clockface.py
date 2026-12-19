@@ -100,8 +100,8 @@ class Tests(unittest.TestCase):
         for name, layout, prefix in [('matrix','20x4',b'\xfeR\xfeK\xfeT'),
                                      ('noritake','40x2',b'\x11\x16\x18'),
                                      ('ansi','16x1',b'\x1b[?7l'),
-                                     ('epson110','20x2',b'\x1f\x01\x1fC\0'),
-                                     ('epson210','20x2',b'\x1f\x01\x1f$')]:
+                                     ('epson110','20x2',b'\x1f\x01\x1fC\0\x1b%\0'),
+                                     ('epson210','20x2',b'\x1f\x01\x1b%\0\x1f$')]:
             face = c.Clock(5,config(family=name,layout=layout,order='reverse'))
             with patch.object(c, 'local_time') as sample:
                 sample.return_value = (14,23,59,5)

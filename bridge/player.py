@@ -23,6 +23,7 @@ except ImportError:  # Test on CPython using the same player and file format.
 
 FILE = "show.pfp"
 PART = "show.part"
+FEED = 65533
 MARK = 65534
 CLOCK = 65535
 HEADER_MAX = 32768
@@ -105,7 +106,7 @@ class _Check:
             if len(data) - pos < 4:
                 break
             delay, count = struct.unpack_from("<HH", data, pos)
-            if count in (MARK, CLOCK):
+            if count in (FEED, MARK, CLOCK):
                 if len(data) - pos < 5:
                     break
                 scene = data[pos + 4]
@@ -113,8 +114,9 @@ class _Check:
                     if scene > 56 or delay:
                         raise ValueError("invalid scene marker")
                 else:
-                    if scene not in (5, 56) or not delay:
-                        raise ValueError("invalid clock")
+                    allowed = (9, 10) if count == FEED else (5, 56)
+                    if scene not in allowed or not delay:
+                        raise ValueError("invalid native scene")
                     self.playable = True
                 pos += 5
             else:
@@ -148,8 +150,12 @@ def _brightness(config, scene):
 
 class Player:
     """One task owns UART1 until a live client waits for pause() to finish."""
-    def __init__(self, board):
+    def __init__(self, board, feeds=None, status=None):
         self.board = board
+        self.feeds = feeds
+        self.status = status
+        self.boot = True
+        self.item = {9: 0, 10: 0}
         self.paused = self.active = False
         self.error = ""
         self.upload = self.check = None
@@ -225,6 +231,8 @@ class Player:
             # upload never unlinks the last known good show.
             os.rename(PART, FILE)
             self.checked = True
+            self.boot = False
+            self.item = {9: 0, 10: 0}
             self.error = ""
             return self.count
         except Exception:
@@ -243,6 +251,10 @@ class Player:
     def clear(self):
         self.abort()
         _remove(FILE)
+        if self.feeds:
+            self.feeds.configure(None)
+        if self.status:
+            self.status.enabled = self.status.pending = False
         self.error = ""
         self.checked = False
 
@@ -268,8 +280,11 @@ class Player:
         f.seek(0)
         self.checked = True
 
+    def _interrupted(self):
+        return self.paused or (self.status and self.status.pending)
+
     async def _wait(self, deadline):
-        while not self.paused:
+        while not self._interrupted():
             remaining = ticks_diff(deadline, ticks_ms())
             if remaining <= 0:
                 await sleep_ms(0)
@@ -285,7 +300,7 @@ class Player:
 
     async def _clock(self, config, scene, delay, display):
         end = ticks_add(ticks_ms(), delay)
-        while not self.paused:
+        while not self._interrupted():
             start = ticks_ms()
             remaining = ticks_diff(end, start)
             if remaining <= 0:
@@ -296,6 +311,51 @@ class Player:
                 await self.board.write(data)
             await self._wait(ticks_add(start, min(remaining, display.interval)))
 
+    async def _ticker(self, config, scene, duration):
+        try:
+            from .ticker import Ticker
+        except ImportError:
+            from ticker import Ticker
+        end = ticks_add(ticks_ms(), duration)
+        cols, rows = map(int, config['output']['geometry'].split('x'))
+        # Draw a whole item, even if the scheduled slot ends mid-headline.
+        # Pick up a new feed only between items, never during a crawl.
+        while not self._interrupted():
+            data = self.feeds.get(scene) if self.feeds else None
+            if data and data.get('items'):
+                items = data['items']
+                i = self.item[scene] % len(items)
+                text = items[i]
+                label = data['title']
+                if data.get('stale'):
+                    label = 'CACHE ' + label
+                if data.get('badge'):
+                    label = label[:max(1, cols-1-len(data['badge']))] + ' ' + data['badge']
+            else:
+                label = 'WEATHER' if scene == 9 else 'NEWS'
+                text = self.feeds.info()['weather' if scene == 9 else 'news'] if self.feeds else 'OFFLINE'
+            if rows == 1:
+                text = label + '  ' + text
+            ticker = Ticker(config, scene, label, text)
+            while not self._interrupted():
+                start = ticks_ms()
+                # If the first download finishes while the placeholder is
+                # visible, start the real item without waiting another loop.
+                if not data and self.feeds and self.feeds.get(scene):
+                    break
+                step = ticker.frame()
+                if step is None:
+                    if data:
+                        self.item[scene] = i + 1
+                    if ticks_diff(end, ticks_ms()) <= 0 or not data:
+                        return
+                    break
+                packet, delay = step
+                await self._light(config, scene)
+                if packet:
+                    await self.board.write(packet)
+                await self._wait(ticks_add(start, max(1, delay)))
+
     async def _play(self, size):
         gc.collect()
         with open(FILE, "rb") as f:
@@ -304,20 +364,45 @@ class Player:
                 if self.paused:
                     return
             config = _metadata(_header(f))
-            start = f.tell()
+            if self.feeds:
+                self.feeds.configure(config if config.get('deviceFeeds') else None)
+            if self.status:
+                self.status.enabled = config['prefs'].get('wifiButton', True)
+                if self.boot and config['prefs'].get('wifiBoot'):
+                    self.status.trigger()
+            self.boot = False
+            start = restart = f.tell()
             self.board.open_uart(config["baud"], config["format"])
             self.level = None
             scene = config["queue"][0]
             display = None
             while not self.paused:
+                if self.status and self.status.pending:
+                    await self._light(config, scene)
+                    await self.status.show(config, lambda: self.paused)
+                    if self.paused:
+                        return
+                    # VFD RAM belongs to the status screen now. Re-enter a
+                    # self-contained clip, never a differential packet.
+                    f.seek(restart)
+                    display = self.level = None
+                    continue
                 if f.tell() == size:
                     f.seek(start)
+                    restart = start
                     await sleep_ms(0)
                     continue
                 now = ticks_ms()
                 delay, count = struct.unpack("<HH", _exact(f, 4))
                 if count == MARK:
+                    if config.get('independentClips'):
+                        restart = f.tell() - 4
                     scene = _exact(f, 1)[0]
+                    continue
+                if count == FEED:
+                    display = None
+                    scene = _exact(f, 1)[0]
+                    await self._ticker(config, scene, delay)
                     continue
                 if count == CLOCK:
                     scene = _exact(f, 1)[0]

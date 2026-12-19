@@ -130,9 +130,19 @@ async def reply(writer, payload, opcode=1):
     await writer.drain()
 
 
-async def ping(writer, session=None):
+async def ping(writer, session=None, button=None):
     while True:
-        await asyncio.sleep(30)
+        if button and button.enabled:
+            for _ in range(150):
+                await asyncio.sleep(.2)
+                if button.pending:
+                    button.pending = False
+                    try:
+                        await reply(writer, b'{"event":"wifi"}')
+                    except OSError:
+                        return
+        else:
+            await asyncio.sleep(30)
         if session and session.sending_header:
             continue  # A large binary reply is still draining in chunks.
         try:
@@ -174,6 +184,11 @@ class Bridge:
                 await reply(writer, data, 2)
             finally:
                 self.sending_header = False
+        elif action == "wifi" and player.status:
+            if not player.size() or player.paused or player.error:
+                raise ValueError("save a working playlist first")
+            player.status.trigger()
+            await reply(writer, b'{"showing":true}')
         elif action == "begin":
             await player.pause()
             player.begin(req.get("size"), req.get("crc32"))
@@ -196,6 +211,7 @@ class Bridge:
         upgraded = False
         heartbeat = None
         storage = False
+        button = live = None
         try:
             fields = await asyncio.wait_for(headers(reader), 5)
             writer.write(handshake(fields, self.board.ip()))
@@ -217,13 +233,25 @@ class Bridge:
             if storage:
                 info = {"v": 1, "ok": True, "mode": mode, "free": self.player.capacity(),
                         "size": self.player.size(), "fault": self.player.error[:80]}
+                if self.player.feeds:
+                    info["feeds"] = self.player.feeds.info()
             else:
                 if self.player:
                     await self.player.pause()
+                    # Only negotiated browser sessions may interrupt a live
+                    # UART stream. A raw VFD/IP client retains exclusive use.
+                    status = self.player.status
+                    live = hello.get("wifi")
+                    if status:
+                        status.pending = status.enabled = False
+                        if isinstance(live, dict) and isinstance(live.get("output"), dict):
+                            button = status
+                            live["baud"], live["format"] = baud, fmt
+                            status.enabled = live.get("prefs", {}).get("wifiButton") is True
                 self.board.open_uart(baud, fmt)
                 info = {"v": 1, "ok": True, "baud": baud, "format": fmt}
             await reply(writer, json.dumps(info).encode())
-            heartbeat = asyncio.create_task(ping(writer, self))
+            heartbeat = asyncio.create_task(ping(writer, self, button))
             while True:
                 kind, msg = await asyncio.wait_for(read_frame(reader), 120)
                 if kind == 8:
@@ -235,6 +263,11 @@ class Bridge:
                     continue
                 elif storage:
                     await self.storage(writer, kind, msg)
+                elif kind == 1 and button and json.loads(msg.decode()).get("cmd") == "wifi":
+                    # The browser has stopped submitting frames. All preceding
+                    # writes have already drained. Require a fresh frame after.
+                    await button.show(live)
+                    await reply(writer, b'{"event":"resume"}')
                 elif kind == 2 and msg:
                     await self.board.write(msg)
                     await reply(writer, ('{"ack":%d}' % len(msg)).encode())
@@ -261,6 +294,8 @@ class Bridge:
                     if storage:
                         self.player.abort()
                     else:
+                        if button:
+                            button.enabled = button.pending = False
                         self.board.close_uart()
                 finally:
                     if self.player:
@@ -389,11 +424,21 @@ async def console(board, bridge):
 async def main():
     import player
     import clockface
+    import feeds
+    import httpsfeed
+    import status
+    import gc
+    if hasattr(gc, "threshold"):
+        gc.threshold(8192)
     board = Board()
-    saved = player.Player(board)
+    news = feeds.Feeds(board, httpsfeed.Client(board).fetch)
+    wifi = status.Status(board)
+    saved = player.Player(board, news, wifi)
     bridge = Bridge(board, saved, clockface)
     playback = asyncio.create_task(saved.run())
     ntp = asyncio.create_task(clockface.sync_ntp(board))
+    updates = asyncio.create_task(news.run())
+    button = asyncio.create_task(wifi.monitor())
     site = await asyncio.start_server(webpage, "0.0.0.0", 80, backlog=2)
     endpoint = await asyncio.start_server(bridge.serve, "0.0.0.0", 81, backlog=2)
     await console(board, bridge)

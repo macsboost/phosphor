@@ -174,6 +174,70 @@ def _digits(second):
             second//60%10, second//10%6, second%10)
 
 
+def _columns(tile):
+    # The clock renderer uses 7 rows with bit zero at the left.
+    cols = bytearray(5)
+    for y, row in enumerate(tile):
+        for x in range(5):
+            if row & (1 << x):
+                cols[x] |= 1 << y
+    return bytes(cols)
+
+
+def _matrix_segment(tile, lower):
+    # Seven reusable masks and a spare slot. Quantize the moving edges
+    # rather than allowing one animated digit to evict another's strokes.
+    if tile == b'\0\0\0\x0e\x0e\0\0':
+        return 39 if lower else 46
+    if max(tile) != 31:
+        height = 7-tile.count(b'\0')
+        if height < 2:
+            return 32
+        mask = 127 if height >= 6 else 15 if tile[0] else 120
+        return bytes((0, mask, mask, mask, 0))
+    top = tile[0] or tile[1]
+    bottom = tile[5] or tile[6]
+    if top and bottom:
+        mask = 67
+    elif top:
+        mask = 3
+    elif bottom:
+        mask = 96 if lower else 64
+    else:
+        mask = 64 if not lower else 3
+    return bytes((mask,))*5
+
+
+def _custom_cells(panel, cells, scene, digits):
+    # Fit the 20x2 face around the centre of wider or taller displays.
+    # The 16-column flip face keeps minutes and seconds at full height.
+    cols = panel.cols
+    result = [32]*(cols*panel.rows)
+    left = max(0, (cols-20)//2)
+    row = (panel.rows-2)//2
+    mapped = {}
+    for y in range(2):
+        line = cells[20*y:20*y+20]
+        if cols == 16:
+            if scene == 56:
+                hours = [digits[0]+48, digits[1]+48] if y else [72, 72]
+                line = hours + line[6:]
+            else:
+                sec = line[18:] if y else [83, 83]
+                line = line[:3]+line[4:8]+line[9:12]+line[13:17]+sec
+        start = (row+y)*cols+left
+        for x, value in enumerate(line):
+            if type(value) is bytes:
+                if panel.family == 'matrix':
+                    value = _matrix_segment(value, y)
+                else:
+                    if value not in mapped:
+                        mapped[value] = _columns(value)
+                    value = mapped[value]
+            result[start+x] = value
+    return result
+
+
 class Clock:
     def __init__(self, scene, config):
         self.config = config
@@ -187,6 +251,14 @@ class Clock:
         self.reverse = output.get('rowOrder') == 'reverse'
         prefs = config.get('prefs', {})
         settings = config.get('settings', {}).get(str(scene), {})
+        self.panel = None
+        if (prefs.get('customGlyphs') is True and self.family in
+                ('matrix', 'epson110', 'epson210', 'noritake')):
+            try:
+                from .ticker import Panel
+            except ImportError:
+                from ticker import Panel
+            self.panel = Panel(config)
         self.cursor = 15 if prefs.get('cursor') else 14
         self.tempo = max(100 if scene == 5 else 60, min(250, int(settings.get('tempo', 100))))
         self.cascade = settings.get('cascade', True)
@@ -246,6 +318,7 @@ class Clock:
         if self.current is None:
             if self.family.startswith('epson'):
                 out.extend(b'\x1f\x01\x1fC\0' if self.family=='epson110' else b'\x1f\x01')
+                out.extend((27, 37, 0))  # Leave downloaded character mode.
             elif self.family == 'matrix':
                 out.extend(b'\xfeR\xfeK\xfeT')
             elif self.family == 'noritake':
@@ -284,6 +357,12 @@ class Clock:
             msg = b'TIME SYNC NEEDED'
             if self.family == 'iee':
                 return self._iee(list(b'  ' + msg + b' ' * 22))
+            if self.panel:
+                cells = [32]*(self.cols*self.rows)
+                start = ((self.rows-1)//2)*self.cols+(self.cols-len(msg))//2
+                cells[start:start+len(msg)] = list(msg)
+                self.last = -1
+                return self.panel.paint(cells)
             return self._text(msg)
         hour, minute, sec, ms = current
         second = hour*3600 + minute*60 + sec
@@ -291,7 +370,7 @@ class Clock:
             return b''
         self.last = second
         self.settled = True
-        if self.family != 'iee':
+        if self.family != 'iee' and not self.panel:
             return self._text(('%02d:%02d:%02d' % (hour, minute, sec)).encode())
         cells = [32] * 40
         digits, old = _digits(second), _digits((second-1)%86400)
@@ -300,4 +379,6 @@ class Clock:
             self.settled = sec != 0 or ms >= 92000 / self.tempo
         else:
             self.settled = _flip(cells, digits, old, ms, self.tempo, self.cascade)
+        if self.panel:
+            return self.panel.paint(_custom_cells(self.panel, cells, self.scene, digits))
         return self._iee(cells)

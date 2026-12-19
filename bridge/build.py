@@ -13,6 +13,8 @@ import sys
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
+import certifi
+import ssl
 import littlefs
 
 ROOT = Path(__file__).resolve().parent
@@ -66,6 +68,33 @@ def partition_table(raw):
     return table + b"\xeb\xeb" + b"\xff" * 14 + hashlib.md5(table, usedforsecurity=False).digest()
 
 
+# Only include public Mozilla roots for the feed providers and common CDN
+# chains. Each group fits a small mbedTLS trust store even on plain ESP32-C3.
+CA_GROUPS = (
+    ("ISRG Root X1", "ISRG Root X2", "GTS Root R1", "GTS Root R4"),
+    ("DigiCert Global Root G2", "DigiCert Global Root G3", "DigiCert Trusted Root G4",
+     "DigiCert TLS ECC P384 Root G5", "DigiCert TLS RSA4096 Root G5"),
+    ("Amazon Root CA 1", "Amazon Root CA 3", "GlobalSign Root CA - R3", "GlobalSign Root CA - R6",
+     "GlobalSign ECC Root CA - R5"),
+    ("Sectigo Public Server Authentication Root E46", "Sectigo Public Server Authentication Root R46",
+     "USERTrust RSA Certification Authority", "USERTrust ECC Certification Authority"),
+)
+
+
+def trust_roots():
+    bundle = Path(certifi.where()).read_text(encoding="utf-8")
+    files = {}
+    for i, labels in enumerate(CA_GROUPS):
+        data = bytearray()
+        for label in labels:
+            start = bundle.index('-----BEGIN CERTIFICATE-----', bundle.index('# Label: "' + label + '"'))
+            end = bundle.index('-----END CERTIFICATE-----', start) + len('-----END CERTIFICATE-----')
+            der = ssl.PEM_cert_to_DER_cert(bundle[start:end])
+            data.extend(struct.pack("<H", len(der)) + der)
+        files[f"ca{i}.bin"] = bytes(data)
+    return files
+
+
 def payload():
     html = (ROOT.parent / "Phosphor.html").read_bytes()
     marker = b"const onBridge=false;"
@@ -77,8 +106,8 @@ def payload():
         out.write(html)
     with TemporaryDirectory() as tmp:
         # Also check main.py against the target parser. The boot entry stays plain text.
-        files = {}
-        for module in ("main", "phosphor", "player", "clockface"):
+        files = trust_roots()
+        for module in ("main", "phosphor", "player", "clockface", "httpsfeed", "feeds", "status", "ticker"):
             subprocess.run([sys.executable, "-m", "mpy_cross", "-o", str(Path(tmp) / (module + ".mpy")),
                             module + ".py"], cwd=ROOT, check=True)
             if module != "main":

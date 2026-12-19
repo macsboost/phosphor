@@ -141,6 +141,64 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.board.writes[-1], b"HELLO")
             self.assertEqual(self.engine.error, "")
 
+    async def test_native_feeds_and_wifi_restore(self):
+        import status
+        import feeds
+        from test_feeds import config, WX, RSS
+
+        async def fetch(host, path, consume):
+            consume(WX if host == "api.open-meteo.com" else RSS)
+
+        board = self.board
+        board.ip = lambda: "192.168.1.42"
+        board.ssid = "DeskWiFi"
+        wifi = status.Status(board)
+        net = feeds.Feeds(board, fetch)
+        prefs = config(wifiBoot=True, wifiButton=True)["prefs"]
+
+        def feed(i):
+            return struct.pack("<HHB", 1, player.FEED, i)
+
+        with self.assertRaises(ValueError):
+            upload(self.engine, playlist(feed(24)))
+        show = playlist(scene(9) + feed(9) + scene(10) + feed(10) +
+                        scene(24) + packet(10, b"FRAME") + packet(10, b"DELTA"),
+                        prefs=prefs, queue=[9, 10, 24], independentClips=True, deviceFeeds=True)
+        upload(self.engine, show, 3)
+        cold = player.Player(board, net, wifi)
+        net.configure(cold.config())
+        await net._poll()
+        now = 0
+
+        async def advance(ms):
+            nonlocal now
+            now += ms
+
+        async def write(data):
+            board.writes.append(bytes(data))
+            if data == b"FRAME" and board.writes.count(b"FRAME") == 1:
+                for t in range(200):
+                    wifi._button(50 <= t < 145, t)
+                self.assertTrue(wifi.pending)
+            if data == b"DELTA":
+                cold.paused = True
+
+        with patch.object(status, "ticks_ms", lambda: now), patch.object(player, "ticks_ms", lambda: now), \
+             patch.object(player, "sleep_ms", advance), patch.object(status, "sleep_ms", advance), \
+             patch.object(board, "write", write):
+            await cold._play(cold.size())
+        stream = b"".join(board.writes)
+        self.assertEqual(stream.count(b"WIFI CONNECTED"), 2)
+        self.assertIn(b"DeskWiFi", stream)
+        self.assertIn(b"ROCK HILL SC -2F", stream)
+        self.assertIn(b"BBC US", stream)
+        self.assertEqual(board.writes.count(b"FRAME"), 2)
+        self.assertEqual(board.writes.count(b"DELTA"), 1)
+        self.assertEqual(cold.item, {9: 1, 10: 1})
+        cold.clear()
+        self.assertFalse(net.targets)
+        self.assertFalse(wifi.enabled)
+
     async def test_night_and_clock(self):
         upload(self.engine, playlist(scene(5) + clock(5, 60) + scene(56) + clock(56, 60) + packet(200)))
         with patch.object(player.clockface, "local_time", return_value=(22, 0, 0, 0)):

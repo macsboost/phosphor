@@ -150,6 +150,31 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         w.write(masked(8, b""))
         await r.read()
 
+    async def test_negotiated_wifi_screen(self):
+        from types import SimpleNamespace
+        from status import Status
+
+        self.board.drained.set()
+        button = Status(self.board)
+        button.show = AsyncMock()
+        self.bridge.player = SimpleNamespace(status=button, pause=AsyncMock(), resume=lambda: None)
+        r, w = await self.connect()
+        wifi = dict(output=dict(family="iee", geometry="20x2"), prefs=dict(wifiButton=True))
+        w.write(self.hello(wifi=wifi))
+        self.assertTrue(json.loads((await packet(r))[1])["ok"])
+        self.assertTrue(button.enabled)
+        button.trigger()
+        self.assertEqual(json.loads((await packet(r))[1]), {"event": "wifi"})
+        w.write(masked(1, b'{"cmd":"wifi"}'))
+        self.assertEqual(json.loads((await packet(r))[1]), {"event": "resume"})
+        button.show.assert_awaited_once()
+        w.write(masked(2, b"HELLO"))
+        self.assertEqual(json.loads((await packet(r))[1]), {"ack": 5})
+        self.assertEqual(self.board.writes, [b"HELLO"])
+        w.write(masked(8, b""))
+        await r.read()
+        self.assertFalse(button.enabled)
+
     async def test_rejections(self):
         await self.connect("https://unrelated.invalid")
         for bad in (self.hello(token="wrong"), self.hello(baud=0), self.hello(format="9N1"),

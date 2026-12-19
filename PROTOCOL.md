@@ -104,6 +104,12 @@ To manage flash, add `"mode":"playlist"` to the authenticated hello. Keep the sa
 
 A close before commit aborts staging and releases the player. If the final acknowledgment is lost, inspect status and load the metadata to determine which show is active. Never send pairing credentials inside playlist metadata.
 
+### Wi-Fi and device feeds (bridge 1.2.0)
+
+A playlist hello also returns a `feeds` object with short `weather` and `news` state strings. Send `{"cmd":"wifi"}` in a playlist session to request the saved display’s status screen. A response of `{"showing":true}` means the request is queued. It requires a working saved show. The current scene restarts when the overlay ends.
+
+In a live session the controller can opt into status events by including `wifi` in its hello. This object contains the same `output` as the editor and `prefs` with `wifiButton`, `customGlyphs` and `cursor` booleans. With `wifiButton` enabled, a short press causes the server to send `{"event":"wifi"}`. Stop submitting new frames and send the text command `{"cmd":"wifi"}`. A client can also initiate this command directly. The bridge drains and acknowledges any preceding write, displays Wi-Fi status, then sends `{"event":"resume"}`. Reinitialize the display with a complete frame including any custom glyphs. Clients omitting `wifi` retain exclusive UART output with no status events.
+
 ### PFP1 file
 
 All integers in the binary layout are unsigned little-endian. Start with ASCII `PFP1`, a 32-bit byte count and that many bytes of UTF-8 JSON. The version 1 editor stores `v`, `baud`, `format`, `timezone` (minutes east of UTC), `epoch` (save time), `queue` (ordered scene IDs), `output` (driver and geometry), `prefs` (global controls), `settings` (scene ID strings mapped to overrides) and `render` (duration, clip count and frame limit). The [controller](Phosphor.html) defines the editor fields. The stored timestamp is descriptive and is never used to reset the clock on boot.
@@ -113,10 +119,13 @@ Each record begins with a 16-bit duration in milliseconds and a 16-bit length or
 | Length or opcode | Contents |
 | --- | --- |
 | 0–512 | Exactly this many UART bytes. Zero means a timed hold. Duration is positive and includes transmission time. |
+| 65533 | Bridge 1.2.0 or later. Single weather (9) or news (10) scene ID byte. The minimum duration is positive. Finish the current item before advancing. |
 | 65534 | Single scene ID byte with duration zero. Applies per-scene brightness limits to subsequent frames. |
 | 65535 | Single clock ID byte (5 or 56). Render live for the positive duration using the saved profile and clock settings. |
 
-Other values are reserved. The first frame must initialize the display, including any custom glyphs, so playback can start from an unknown state. Commands after a clock must initialize their own glyphs as well. At EOF the player returns to the first record. The board stores a separate four-byte CRC trailer for validation on cold boot. Do not include this trailer in the upload.
+Bridge 1.2.0 stores `prefs.wifiBoot` and `prefs.wifiButton` for the startup display and short BOOT presses. The device only starts scheduled fetches when `deviceFeeds` and `prefs.online` are true and the feed ID is in the queue. The board uses the saved `wxlat`, `wxlon`, `place`, `units` and `source` controls. Select a source ID from `us`, `world`, `tech`, `science` or `hn`. A playlist with `independentClips` true must fully initialize the panel at each scene marker. This allows a status page to return to the current scene. Older playlists restart from the beginning after a status page.
+
+Other values are reserved. The first frame must initialize the display, including any custom glyphs, so playback can start from an unknown state. Commands after a clock or feed must initialize their own glyphs as well. At EOF the player returns to the first record. The board stores a separate four-byte CRC trailer for validation on cold boot. Do not include this trailer in the upload.
 
 ## Reference tests
 

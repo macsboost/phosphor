@@ -6,7 +6,7 @@ const match=html.match(/\/\/ BEGIN VFD PROFILES([\s\S]*?)\/\/ END VFD PROFILES/)
 assert(match,'Cannot find the display library in Phosphor.html');
 const {vfdProfiles,vfdEncode}=new Function(match[1]+'\nreturn {vfdProfiles,vfdEncode}')();
 const setup={
- epson110:[31,1,31,67,0],epson210:[31,1],matrix:[254,82,254,75,254,84],
+ epson110:[31,1,31,67,0,27,37,0],epson210:[31,1,27,37,0],matrix:[254,82,254,75,254,84],
  noritake:[17,22,24],ansi:[27,91,63,55,108,27,91,63,50,53,108]
 };
 const count=Array(40).fill(32);
