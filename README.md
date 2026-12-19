@@ -1,4 +1,4 @@
-# Phosphor 1.5
+# Phosphor 1.6
 
 Single-file Web Serial controller for a 20 × 2 IEE VFD. Open the downloaded Phosphor.html in desktop Chrome or Edge. No package installation or build step is needed.
 
@@ -10,7 +10,7 @@ The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) p
 
 ## Tickers
 
-Weather and News are included in Playlist. Select a scene to play it immediately. Marquee, Weather and News move from the far right to the far left across all 100 dots of the bottom row. The top row shows the source and temperature, item count or time. Each step shifts by one dot. The layout checks all five possible alignments of each word and inserts space between groups so at most nine cells carry moving text at once. This leaves a spare slot for updates. Longer words use narrower letters and exceptionally long tokens split with a hyphen. The 20 cells cannot all display independent moving glyphs simultaneously. The glass has fixed gaps between character cells. Set the crawl to 8–20 pixels per second and leave the frame limit at 30 or higher. When bandwidth is tight, the crawl slows instead of jumping columns.
+Weather and News are included in Playlist. Select a scene to play it immediately. Marquee, Weather and News move from the far right to the far left across all 100 dots of the bottom row. The top row shows the source and temperature, item count or time. Each step shifts by one dot. The layout checks all five alignments of each word and tries combinations of standard and narrow letters. At most nine cells need programmable glyphs at once, leaving one spare slot. More cells can carry exact matches from the built-in character set. Long tokens can split with a hyphen. The 20 cells cannot all display independent moving glyphs simultaneously. The glass has fixed gaps between character cells. Set the crawl to 8–20 pixels per second and leave the frame limit at 30 or higher. When bandwidth is tight, the crawl slows instead of jumping columns.
 
 Weather and News finish the item in progress before rotating. Marquee resumes on the next visit. Choose Weather, news & scrolling for settings. Live feeds start automatically when shown and can be disabled. Refresh both fetches immediately.
 
@@ -26,6 +26,12 @@ Weather and News finish the item in progress before rotating. Marquee resumes on
 - **Aircraft** starts with a labeled demo. Enter coordinates or use location, then click Start live. Requests go to [ADSB.lol](https://api.adsb.lol/docs) with the coordinates rounded to two decimals and the radius in nautical miles. The feed refreshes every 30 seconds and cycles through aircraft every six seconds. Distance is approximate. Coverage, browser cross-origin support and service availability vary. Stop feed returns to demo. For entertainment only.
 - **Playlist** rotates the selected scenes at the chosen interval. Dot test stops rotation. Pause freezes animation while audio capture, flight refresh and scheduled brightness remain active.
 - **Playlist & display** controls brightness and optional night hours in local time. Equal start and end times disable the night interval. Preferences are stored locally when supported. Audio, location, feed and serial access require explicit action each session.
+
+## Font matching
+
+The ticker uses the ASCII dot shapes and the two single-column vertical strokes from figure 3–4 of the [IEE Century specifications](https://www.vfdworld.com/techdocs/IEE_03602-122_2x20_VFD.pdf#page=13). Each byte records one column with bit zero at the top. A built-in code replaces a custom pattern only when all 35 dots match. The same chart drives the browser preview. Other animation scenes retain their original encoding. A display with different ROM glyphs can show differences during a substitution.
+
+The built-in count under the display shows how many moving cells currently use nonblank ROM patterns. Zero is normal between matches. Extra word spacing is sometimes necessary because a pattern that fits a ROM glyph at one alignment can require a custom slot one step later.
 
 ## Design and tests
 
