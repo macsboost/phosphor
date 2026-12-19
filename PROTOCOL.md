@@ -1,6 +1,6 @@
 # Phosphor VFD/IP v1
 
-Phosphor's LAN protocol carries an ordered UART byte stream over a WebSocket. It is a project specification for interoperable clients and bridges. The sender chooses the display model, geometry, command set and timing. The bridge only sets serial framing and transmits the bytes it receives. A successful response confirms UART transmission. It cannot confirm that the display understood the commands.
+Phosphor's LAN protocol carries an ordered UART byte stream over a WebSocket. It is a project specification for interoperable clients and bridges. The sender chooses the display model, geometry, command set and timing. The bridge sets serial framing and transmits the bytes it receives. In live mode a successful packet acknowledgment confirms UART transmission. It cannot confirm that the display understood the commands.
 
 ## Quick start
 
@@ -37,7 +37,7 @@ Use a trusted, isolated LAN. The embedded controller uses HTTP and the command c
 | HTTP Host | `<device-IPv4>:81` |
 | Browser Origin | `http://<device-IPv4>`. Non-browser clients may omit Origin. |
 | Client messages | Masked, unfragmented. Use UTF-8 JSON text for setup and binary frames for VFD bytes. |
-| Application replies | UTF-8 JSON text, one object per message |
+| Application replies | UTF-8 JSON text, one object per message, except the binary playlist metadata reply |
 
 Open the controller served by the device for browser playback. GitHub Pages hosts the USB installer. A page hosted elsewhere has a different Origin and cannot act as the direct browser controller for v1.
 
@@ -81,6 +81,42 @@ Allow enough time for the serial line to drain. At 19,200 baud and 8N1 the theor
 ### 3. Close or recover
 
 Close the WebSocket when finished. If the bridge detects an error it may send a text object with an `error` field before closing. Examples include `{"error":"pairing failed"}` and `{"error":"bridge busy"}`. Treat any error, timeout, disconnection or mismatched acknowledgment as a failed session. Do not blindly replay the last packet. The UART may already have transmitted some or all of it. After reconnecting, initialize the display for its actual model and send a complete frame, including any needed custom glyphs.
+
+## Standalone playback extension (bridge 1.1.0)
+
+The existing hello defaults to `"mode":"live"`. Live sessions pause a saved show before opening the UART. When they end, the ESP32 restarts that show at the beginning. Either mode accepts an optional integer `epoch` in UTC Unix seconds to set the real-time clock. The player can also sync its clock over NTP.
+
+To manage flash, add `"mode":"playlist"` to the authenticated hello. Keep the same baud, format and token fields. Validate that the response echoes the mode before sending any other messages. Earlier live-only firmware may ignore an unknown field and forward binary data to the display.
+
+```json
+{"v":1,"ok":true,"mode":"playlist","size":0,"free":1949692,"fault":""}
+```
+
+`size` is the saved PFP1 byte count. `free` is the budget for a complete new upload, excluding the existing save and filesystem reserve. A nonempty `fault` describes a playback error. Reading status or settings does not pause autonomous playback. The client still owns the one network session until it disconnects.
+
+| Client request | Response and behavior |
+| --- | --- |
+| `{"cmd":"load"}` | Single binary WebSocket message containing only the UTF-8 JSON metadata, up to 32,768 bytes. Fails if empty. |
+| `{"cmd":"begin","size":n,"crc32":c}` | Pauses playback and creates a staging file. Wait for `{"ready":true}`. Supply the total PFP1 byte count and unsigned CRC-32/ISO-HDLC, equivalent to Python `binascii.crc32(data)`. |
+| Binary message of 1–512 bytes | Append to staging only. Wait for `{"received":n}` with the cumulative byte count before continuing. Record boundaries can cross messages. |
+| `{"cmd":"finish"}` | May include `epoch`. Checks size, CRC, record boundaries and metadata, then atomically replaces the show. Returns `{"saved":n}` and starts playback. |
+| `{"cmd":"clear"}` | Stops playback, forgets the show and returns `{"cleared":true}`. Keeps network settings. |
+
+A close before commit aborts staging and releases the player. If the final acknowledgment is lost, inspect status and load the metadata to determine which show is active. Never send pairing credentials inside playlist metadata.
+
+### PFP1 file
+
+All integers in the binary layout are unsigned little-endian. Start with ASCII `PFP1`, a 32-bit byte count and that many bytes of UTF-8 JSON. The version 1 editor stores `v`, `baud`, `format`, `timezone` (minutes east of UTC), `epoch` (save time), `queue` (ordered scene IDs), `output` (driver and geometry), `prefs` (global controls), `settings` (scene ID strings mapped to overrides) and `render` (duration, clip count and frame limit). The [controller](Phosphor.html) defines the editor fields. The stored timestamp is descriptive and is never used to reset the clock on boot.
+
+Each record begins with a 16-bit duration in milliseconds and a 16-bit length or opcode.
+
+| Length or opcode | Contents |
+| --- | --- |
+| 0–512 | Exactly this many UART bytes. Zero means a timed hold. Duration is positive and includes transmission time. |
+| 65534 | Single scene ID byte with duration zero. Applies per-scene brightness limits to subsequent frames. |
+| 65535 | Single clock ID byte (5 or 56). Render live for the positive duration using the saved profile and clock settings. |
+
+Other values are reserved. The first frame must initialize the display, including any custom glyphs, so playback can start from an unknown state. Commands after a clock must initialize their own glyphs as well. At EOF the player returns to the first record. The board stores a separate four-byte CRC trailer for validation on cold boot. Do not include this trailer in the upload.
 
 ## Reference tests
 

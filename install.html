@@ -52,13 +52,13 @@ input[type=file]{font-size:14px}
 <section id="flash" class="panel" hidden>
 <h2>Program the ESP32</h2>
 <p>Use an ESP32-C3 revision 0.3 or later, or an ESP32-S3 with standard non-octal flash. Both need at least 4 MB of flash. Connect the board with a USB data cable, close other serial apps and select the <strong>ESP32 USB port</strong>. ESP Web Tools matches the chip to its image.</p>
-<p class="warn">Installing replaces the first 4 MB of flash, including existing firmware and settings. Back up anything you need first.</p>
+<p class="warn">Installing replaces the first 4 MB of flash, including existing firmware, settings and saved playlists. Back up anything you need first.</p>
 <div class="actions">
 <esp-web-install-button id="installer"><button slot="activate" id="program" class="primary" disabled>Connect ESP32</button></esp-web-install-button>
 <a href="./install.html?setup" class="button">Configure Wi-Fi →</a>
 </div>
 <output id="available" role="status"></output>
-<p>Choose <strong>Install Phosphor VFD Bridge</strong> in the dialog. When it finishes, close the dialog, reset the board and continue to Configure Wi-Fi. If the bridge is already installed, skip directly to that step.</p>
+<p>Choose <strong>Install Phosphor VFD Bridge</strong> in the dialog. When it finishes, close the dialog, reset the board and continue to Configure Wi-Fi. For power-up playlists, update older boards to bridge 1.1.0 or newer. If that version is already installed, skip directly to Configure Wi-Fi.</p>
 <details>
 <summary>Use a local firmware build</summary>
 <p>Choose a trusted, merged Phosphor image for this chip with a bootloader at offset 0 and application at 0x10000. A local file overrides the published images for this visit.</p>
@@ -85,7 +85,7 @@ input[type=file]{font-size:14px}
 <div class="actions"><button id="save">Save to ESP32</button></div>
 </form>
 <section id="paired" hidden>
-<p>Keep the bridge powered. Open its controller on the same network and choose the VFD profile, layout and serial baud rate. The link passes your pairing token to the device page. Keep it private.</p>
+<p>Keep the bridge powered. Open its controller on the same network. Choose your VFD profile, layout and baud rate. Select your scenes and click Save to ESP32 for automatic playback on power-up. The link passes your pairing token to the device page. Keep it private.</p>
 <div class="actions"><a id="open" target="_blank" rel="noopener noreferrer" class="button primary">Open controller ↗</a><code id="address"></code></div>
 </section>
 <details id="manual" hidden>
@@ -96,7 +96,7 @@ input[type=file]{font-size:14px}
 </details>
 <details id="factory" hidden>
 <summary>Reset bridge settings</summary>
-<p>Resetting settings disconnects Wi-Fi, replaces the pairing token and reboots the bridge. It keeps the firmware. Disconnect any active display session before continuing.</p>
+<p>Resetting settings removes the standalone playlist, disconnects Wi-Fi, replaces the pairing token and reboots the bridge. It keeps the firmware. Disconnect any active display session before continuing.</p>
 <button id="reset" class="warn">Reset bridge settings…</button>
 </details>
 </section>
@@ -354,7 +354,7 @@ function bindUSB(){
   await send(session,{cmd:'setup',ssid,password,tx});
  };
  $('reset').onclick=async()=>{
-  if(!active()||session.sending||!confirm('Erase Wi-Fi settings and replace the pairing token on this ESP32? You will need to pair it again.'))return;
+  if(!active()||session.sending||!confirm('Erase the saved playlist and Wi-Fi settings and replace the pairing token on this ESP32? You will need to pair it again.'))return;
   const s=session;
   busy(true);clearTimeout(s.timer);s.resetting=true;hideLink();
   note('Reset requested. Reconnect after the board restarts.');

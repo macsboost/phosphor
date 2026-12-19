@@ -1,4 +1,4 @@
-# Phosphor 3.0
+# Phosphor 3.1
 
 [Open the controller](https://macsboost.github.io/phosphor/) · [Program an ESP32](https://macsboost.github.io/phosphor/install.html) · [VFD/IP v1 specification](PROTOCOL.md)
 
@@ -26,12 +26,31 @@ The selectors offer discrete rates for each driver. Verify your hardware revisio
 
 1. With display power off, check the [wiring guide](bridge/README.md). The default UART1 TX pin is GPIO4. **For RS-232, use a 3.3 V compatible [MAX3232](https://www.ti.com/product/MAX3232) transmitter** between ESP TX and VFD RX. Connect the signal grounds and use the VFD's rated power supply. Never apply RS-232 or 5 V directly to ESP GPIO.
 2. Use the [browser installer](https://macsboost.github.io/phosphor/install.html) over USB on a supported C3 (revision 0.3+) or S3 board with at least 4 MiB of standard SPI flash. Back up existing data first. The merged image replaces the firmware and settings. Choose **Configure Wi-Fi** after installing to set the 2.4 GHz network and TX pin.
-3. Click **Open controller** after pairing. Alternatively choose **ESP32 / Wi-Fi** on the main site, enter the private IPv4 address and use the USB setup token on the device page. This second route passes display settings to the ESP page. Press **Connect** on the device page. Playback runs in that browser tab. The ESP sends the resulting UART commands. The board's local HTTP page may lack microphone, location and browser audio capture permissions.
+3. Click **Open controller** after pairing. Alternatively choose **ESP32 / Wi-Fi** on the main site, enter the private IPv4 address and use the USB setup token on the device page. This second route passes display settings to the ESP page. Check **Also transfer playlist** to bring the browser’s current show with you. Use **Go live** for interactive control, or save the playlist as described below. The board's local HTTP page may lack microphone, location and browser audio capture permissions.
 4. Use only on a trusted, isolated LAN. HTTP and WebSocket traffic, including the pairing token, are unencrypted. Keep the device off the public internet. Only one controller can send at once. USB setup can recover the IP or reset the pairing token.
 
 For custom clients see the [VFD/IP v1 protocol](PROTOCOL.md) and [Python sender](examples/send.py). The bridge acknowledges transmission of each binary packet after the UART drains. It cannot detect whether the panel rendered it. The [firmware build instructions](bridge/README.md#rebuild-and-test) cover both bundled images and the embedded controller.
 
-## Playing Phosphor 3.0
+## Play automatically on power-up
+
+1. Install **bridge 1.1.0** or newer on your C3 or S3 and finish USB setup. Updating an older board replaces its firmware, Wi-Fi configuration and any saved show. Keep a copy of settings you need before flashing.
+2. On the ESP32’s own controller page, open **Display & connection** and verify the display model, IEE suffix if applicable, baud, framing and row order. Use **Playlist & display** to check the scenes you want. Customize text, speed, duration, depth, brightness, transitions and clock options as usual.
+3. Choose **Save to ESP32** under **Standalone playback**. Wait for the saved confirmation. The show starts immediately. Close the browser and leave the ESP32 and VFD powered. After a power cycle, playback starts at the first checked scene without waiting for Wi-Fi.
+4. To edit later, use **Load settings**. Browser edits only replace the saved show when you save again. **Go live** takes temporary control. Disconnect to restart the saved show. **Storage** checks available space. **Clear saved show** disables automatic playback and preserves pairing.
+
+The browser calculates timed serial commands for all selected animations. The board loops them directly from flash and keeps the editable configuration, including per-scene settings and both MACSBOOST messages. No audio recording, pairing token or Wi-Fi password is included in the playlist. It can include feed locations and messages. Keep the board and its LAN private.
+
+| Scene or setting | What runs on the ESP32 |
+| --- | --- |
+| Animation, marquee and transitions | The saved sequence repeats. Tickers finish their current item. The browser lowers the frame limit if needed to fit. |
+| Clocks and IEE night mode | The board uses its own clock and the UTC offset at save time. It syncs via NTP or an authenticated controller session. After power loss, clocks show a sync notice until time is available. Save again after a daylight saving change. |
+| Weather and news | Labeled snapshots from the time of saving. If unavailable, you can cancel or save an unavailable message. Save again to refresh. |
+| Audio and aircraft scenes | Demo data. Use browser playback for live inputs. |
+| Text board and Dot test | Manual tools outside the playlist. |
+
+During an upload the previous file stays in flash until the new one passes length, record and checksum checks. If space is tight, shorten the show or reduce the frame limit. Clear the old show first only if you are willing to lose that copy. The [bridge guide](bridge/README.md) covers hardware and recovery.
+
+## Playing Phosphor 3.1
 
 Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
@@ -98,7 +117,8 @@ Run the controller tests with Node.js 22 or later. For the bridge and example te
 node test.cjs
 node profiles.test.cjs
 node output.test.cjs
-python bridge/test_bridge.py
+node render.test.cjs
+python -m unittest discover -s bridge
 python -m pip install websockets==16.0
 python -m unittest discover -s examples
 ```

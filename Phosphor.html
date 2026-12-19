@@ -44,8 +44,16 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 @media(max-width:900px){#displaySetup .config.rom{grid-template-columns:repeat(4,minmax(0,1fr))}#displaySetup .config.rom label:first-child{grid-column:1/-1}}
 @media(max-width:510px){#displaySetup .config.rom{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){#badge{display:block;padding:4px 7px;font-size:11px}}
+#autoplay{border:1px solid #35504d;background:#132625;border-radius:12px;padding:12px;margin:14px 0}
+#autoplay section{margin:6px 0;gap:8px}
+#autoplay strong{font-size:15px;color:#dcf9ee}
+#saveShow{color:#102724;background:#89eed7;font-weight:600}
+#clearShow{color:#efba8f}
+#showNote{color:#89eed7;font-size:14px}
+#showProgress{width:100%;height:9px;accent-color:#89eed7}
+#displaySetup #shareQueue{width:auto;margin:0 4px 0 0}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.0</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.1</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
@@ -91,10 +99,18 @@ DISPLAY READY</textarea></label></div>
 <a id="install" href="https://macsboost.github.io/phosphor/install.html" target="_blank" rel="noopener noreferrer">Program ESP32 ↗</a>
 </section>
 <div id="remoteHelp" hidden>
-<p>On the same trusted Wi-Fi, open the controller served by your ESP32. Your display settings will carry over. Keep that tab open during playback.</p>
+<p>On the same trusted Wi-Fi, open the controller served by your ESP32. Your display settings will carry over. For standalone playback, install bridge 1.1 or newer, then save the show on the device page.</p>
+<label><input type="checkbox" id="shareQueue"> Also transfer playlist, messages, settings and feed locations</label>
 <section><input type="text" id="deviceIP" aria-label="ESP32 LAN address" placeholder="192.168.1.42" spellcheck="false"><button id="openDevice">Open controller ↗</button></section>
 </div>
 <p id="status" role="status">Preview only</p>
+<div id="autoplay" hidden>
+<strong>Standalone playback</strong>
+<p>Save the checked scenes and all animation settings. The ESP32 starts the show now and on every boot. Going live temporarily takes over. Disconnect to restart the saved show.</p>
+<section><button id="saveShow">Save to ESP32</button><button id="loadShow">Load settings</button><button id="checkShow">Storage</button><button id="clearShow">Clear saved show</button><button id="cancelShow" hidden>Cancel</button></section>
+<progress id="showProgress" max="1" hidden></progress>
+<p id="showNote" role="status">Includes messages and feed locations. Clocks use network time after power loss. Weather and news use saved snapshots. Audio and aircraft use demo data. Long shows may use a lower frame rate to fit.</p>
+</div>
 </details>
 <details><summary>Playlist &amp; display</summary>
 <p>Play this group replaces this selection. All scenes excludes Dot test and Text board. Animated transitions play before selected Originals. Choose scenes in rotation. Dot test stays manual. Click any scene to start its timer again.</p>
@@ -119,6 +135,8 @@ DISPLAY READY</textarea></label></div>
 <p id="flightState">Demo aircraft • live feed off</p></details>
 
 <script>
+const renderOnly=window.frameElement?.id==='studioEncoder';
+const studioTemplate=!renderOnly&&typeof location!=='undefined'?document.documentElement.outerHTML:'';
 const $=id=>document.getElementById(id),ctx=$('glass').getContext('2d'),A=[33,15,34,16,35,17,0,18,29,11,30,12,31,13,32,14,25,7,26,8,27,9,28,10,21,3,22,4,23,5,24,6,0,0,0,0,19,1,20,2],B=[29,20,11,2,28,19,10,1,31,22,13,4,30,21,12,3,33,24,15,6,32,23,14,5,35,26,17,8,34,25,16,7,0,0,0,0,0,27,18,9];
 function pack(s,map){let out=[0,0,0,0,0];map.forEach((n,i)=>{if(n&&s[n-1]=='1')out[i>>3]|=128>>(i%8)});return out}
 // BEGIN VFD PROFILES
@@ -336,7 +354,7 @@ function verticalSign(t,front,rear,p,text){
 }
 function renderShow(id,t,pix,cells){
  const energy=soundLevels(t),bass=(energy[0]+energy[1]+energy[2])/3,vol=energy.reduce((a,b)=>a+b,0)/20;
- const now=performance.now(),age=(now-activeAt)/1000,beat=sin(t*7),cx=49.5,cy=6.5;
+ const now=offlineStamp??performance.now(),age=(now-activeAt)/1000,beat=sin(t*7),cx=49.5,cy=6.5;
  function p(x,y,v=1){x=round(x);y=round(y);if(x>=0&&x<100&&y>=0&&y<14)pix[y*100+x]=v}
  function line(x,y,u,v,k=1){
   const n=max(1,Math.ceil(max(abs(x-u),abs(y-v))));
@@ -667,7 +685,7 @@ function renderShow(id,t,pix,cells){
   if(!car)line(x+10,4,col*5-1,4);else for(let i=0;i<4;i++)p(x+10+rand(i+t)*5,11+rand(i)*2)
  }else if(id===45){
   const x=min(27,round((t%4)*18)-6);sprite('bot',x,5);
-  text(Math.ceil((x+6)/5),1,new Date().toTimeString().slice(0,8))
+  text(Math.ceil((x+6)/5),1,offlineStamp===null?new Date().toTimeString().slice(0,8):'CLOCK')
  }else if(id===47){
   bars();const x=50+44*sin(t*1.3),i=clamp(floor(x/5),0,19),y=12-round(energy[i]*9)-abs(sin(t*6))*3;
   p(x,y);p(x+1,y)
@@ -949,7 +967,7 @@ function barHeight(h){
  return half+[0,1,1,3,3,5,5,7][h-half]
 }
 function spectrum(dot,print,t){
- const enabled=$('showPeaks').checked,now=performance.now()/1000;
+ const enabled=$('showPeaks').checked,now=(offlineStamp??performance.now())/1000;
  if(fft)fft.getByteFrequencyData(data);
  for(let i=0;i<bands;i++){
   let amp=.36+.22*Math.sin(4*t+i*.52)+.19*Math.cos(9*t-i*.29);
@@ -1234,7 +1252,7 @@ function wideStrip(text){
 }
 let marqueeResume=null;
 function ticker(id,time,dot,print){
- const feed=feeds[id],stamp=new Date().toTimeString().slice(0,8);
+ const feed=feeds[id],stamp=offlineStamp===null?new Date().toTimeString().slice(0,8):'PLAYLIST';
  if(feed){
   pull(id);
   if(feed.stamp&&Date.now()-feed.stamp>1800000)feed.items=null;
@@ -1487,7 +1505,7 @@ function routeChange(){
  const openRemote=!onBridge&&$('route').value==='bridge';
  $('remoteHelp').hidden=!openRemote;$('link').hidden=$('sync').hidden=openRemote;
  $('pairLabel').hidden=!onBridge;$('routeLabel').hidden=onBridge;
- $('status').textContent=onBridge?'ESP32 · private LAN only · enter the token from USB setup.':openRemote?'Wi-Fi setup · first flash your ESP32 over USB.':'Preview only · select the display’s serial port in desktop Chrome or Edge.'
+ $('status').textContent=onBridge?($('pair').value?'ESP32 · save a playlist below or go live for temporary control.':'ESP32 · private LAN only · enter the token from USB setup.'):openRemote?'Wi-Fi setup · first flash your ESP32 over USB.':'Preview only · select the display’s serial port in desktop Chrome or Edge.'
 }
 function initOutput(){
  $('badge').onclick=()=>{$('displaySetup').open=true};
@@ -1496,11 +1514,12 @@ function initOutput(){
   $('audioState').textContent='Demo audio only. Live browser capture needs a secure context.'
  }
  if(!navigator.geolocation)$('locate').disabled=true;
- let s={};
+ let s={},imported;
  try{s=JSON.parse(localStorage.getItem('phosphorOutput'))||{}}catch{}
  if(onBridge){
   const fragment=new URLSearchParams(location.hash.slice(1));
   history.replaceState(null,'',location.pathname);
+  imported=fragment.get('show');
   const token=fragment.get('token');
   if(/^[a-f0-9]{32}$/i.test(token||''))$('pair').value=token;
   try{s=JSON.parse(fragment.get('display'))||s}catch{}
@@ -1509,7 +1528,7 @@ function initOutput(){
  $('profile').value=['A','B'].includes(s.profile)?s.profile:'';
  $('rowOrder').value=s.rowOrder==='reverse'?'reverse':'normal';
  $('route').value=onBridge?'bridge':'usb';
- configureDisplay(s);routeChange();
+ configureDisplay(s);routeChange();initStandalone(imported);
  $('family').onchange=()=>configureDisplay();
  for(const id of ['geometry','baud','profile','framing','rowOrder'])$(id).onchange=applyDisplay;
  $('route').onchange=routeChange;
@@ -1520,6 +1539,7 @@ function initOutput(){
    (ip[0]===10||(ip[0]===172&&ip[1]>=16&&ip[1]<=31)||(ip[0]===192&&ip[1]===168));
   if(!local){$('status').textContent='Enter the private IPv4 address from USB setup.';return}
   const params=new URLSearchParams({display:JSON.stringify(displayPrefs())});
+  if($('shareQueue').checked)params.set('show',JSON.stringify(snapshot()));
   window.open('http://'+host+'/#'+params,'_blank','noopener,noreferrer')
  };
  $('testBoard').onclick=()=>{choose(57);$('auto').checked=false;redraw=true;$('boardText').focus()};
@@ -1543,7 +1563,7 @@ function renderText(m,virtual){
  function put(row,s,center=true){
   output.splice(row*cols,cols,...lineCodes(s,cols,center))
  }
- const time=new Date().toTimeString().slice(0,8);
+ const time=offlineStamp===null?new Date().toTimeString().slice(0,8):'PLAYLIST';
  if(m===4){
   for(let r=0;r<rows;r++)put(r,('R'+(r+1)+' '+('1234567890'.repeat(4))).slice(0,cols-1)+(r+1));
  }else if(m===5||m===56){
@@ -1619,7 +1639,7 @@ $('sync').onclick=reset;$('pause').onclick=()=>{$('pause').textContent=(paused=!
 // invalidates the glyph shadow, so a new session always sends a full frame.
 function bridgePort(url,token,rate,format,closed){
  if(!/^[0-9a-f]{32}$/i.test(token))throw Error('Enter the 32-character device token from USB setup.');
- const ws=new WebSocket(url);
+ const ws=new WebSocket(url);ws.binaryType="arraybuffer";
  let pending,dead=false,ready=false;
  function stop(error,notify=true){
   if(dead)return;
@@ -1639,15 +1659,21 @@ function bridgePort(url,token,rate,format,closed){
  ws.onclose=ws.onerror=()=>stop(Error('ESP32 connection closed. Check Wi-Fi and the device token.'));
  ws.onmessage=e=>{
   try{
-   const msg=JSON.parse(e.data);
+   const msg=e.data instanceof ArrayBuffer?e.data:JSON.parse(e.data);
    if(msg.error)throw Error(String(msg.error));
    if(!pending||!pending.expected(msg))throw Error('Unexpected VFD/IP reply.');
-   clearTimeout(pending.timer);pending.resolve();pending=null
+   clearTimeout(pending.timer);pending.resolve(msg);pending=null
   }catch(error){stop(error)}
  };
  return {
+  async storage(){
+   const hello={v:1,baud:rate,format,token,mode:'playlist',epoch:floor(Date.now()/1000)};
+   const info=await exchange(JSON.stringify(hello),m=>m.v===1&&m.ok===true&&m.mode==='playlist'&&Number.isInteger(m.free)&&m.free>=0,10000);
+   ready=true;return info
+  },
+  command(data,accept){return exchange(data instanceof Uint8Array?data:JSON.stringify(data),accept,20000)},
   async open(){
-   await exchange(JSON.stringify({v:1,baud:rate,format,token}),m=>m.v===1&&m.ok===true&&m.baud===rate&&m.format===format,8000);
+   await exchange(JSON.stringify({v:1,baud:rate,format,token,epoch:floor(Date.now()/1000)}),m=>m.v===1&&m.ok===true&&m.baud===rate&&m.format===format,8000);
    if(dead)throw Error('Bridge closed during pairing.');
    ready=true
   },
@@ -1657,7 +1683,15 @@ function bridgePort(url,token,rate,format,closed){
     await exchange(chunk,m=>m.ack===chunk.length,4000+Math.ceil(12000*chunk.length/rate))
    }
   },releaseLock(){}}}},
-  close(){stop(Error('Disconnected.'),false)}
+  async close(){
+   // Let the ESP release its one client slot before switching modes.
+   if(ws.readyState===3||!ws.addEventListener)return stop(Error('Disconnected.'),false);
+   await new Promise(resolve=>{
+    const timer=setTimeout(resolve,1500+Math.ceil(12000*512/rate));
+    ws.addEventListener('close',()=>{clearTimeout(timer);resolve()},{once:true});
+    stop(Error('Disconnected.'),false)
+   })
+  }
  }
 }
 function lockOutput(locked){
@@ -1667,12 +1701,12 @@ async function closePort(reason='Preview only'){
  const w=writer,p=port;writer=port=null;
  try{w?.releaseLock()}catch{}
  try{await p?.close()}catch{}
- if(!port){lockOutput(false);$('link').textContent='Connect';$('status').textContent=reason;reset()}
+ if(!port){lockOutput(false);$('link').textContent=onBridge?'Go live':'Connect';$('status').textContent=reason;reset()}
 }
 $('link').onclick=async()=>{
  const b=$('link');b.disabled=true;
  try{
-  if(port)return await closePort();
+  if(port)return await closePort(onBridge?'Live output stopped. Any saved playlist will restart.':'Preview only');
   if(isIEE()&&!$('profile').value)throw Error('Select the matching IEE suffix first.');
   lockOutput(true);
   $('status').textContent=onBridge?'Pairing with ESP32…':'Choose your VFD serial port…';
@@ -1692,9 +1726,287 @@ $('link').onclick=async()=>{
  }catch(e){await closePort(e.message)}finally{b.disabled=false}
 };
 window.addEventListener('pagehide',()=>{if(port)closePort()});
+// BEGIN PLAYLIST RENDERER
+// Run in a separate copy of the controller with no serial writer or live tick.
+// Render the same glyph allocator, artwork, timing controls and text drivers
+// against a virtual clock. No screen capture or microphone data is stored.
+let offlineStamp=null;
+async function renderPlaylist(config,emit,onProgress=()=>{}){
+ const {queue,prefs:options,output:display}=config;
+ if(!Array.isArray(queue)||!queue.length||queue.length>order.length||queue.some(id=>!order.includes(id)))
+  throw Error('Choose at least one playlist scene.');
+ const model=families.find(d=>d.id===display.family);
+ if(!model||!model.layouts.includes(display.geometry)||!model.bauds.includes(+display.baud)||
+    !model.formats.includes(display.framing)||(model===iee&&!['A','B'].includes(display.profile)))
+  throw Error('Check the display model, suffix, layout and serial settings.');
+ driver=model;[cols,rows]=display.geometry.split('x').map(Number);
+ baud=+display.baud;framing=display.framing;reversed=display.rowOrder==='reverse';
+ $('profile').value=display.profile;
+ settings=config.settings||{};
+ const fps=clamp(min(+options.rate||30,+config.fps||60),1,60);
+ const step=1000/fps,rate=wireRate(),seconds=clamp(+options.duration||15,1,60);
+ $('msg').value=String(options.msg||'').slice(0,300);
+ $('gain').value=clamp(+options.gain||1.3,.5,3);
+ $('speed').value=clamp(+options.speed||16,8,20);
+ $('showPeaks').checked=options.showPeaks!==false;
+ $('online').checked=false;fft=null;feed=false;failure=false;
+ marqueeResume=null;activeAt=0;pointer.at=surprise=-1e6;
+ serialFrame=0;reset();
+ for(const id of [9,10]){
+  const snapshot=config.feeds?.[id],f=feeds[id];
+  const items=snapshot?.items?.slice(0,12).map(s=>clean(s).slice(0,220)).filter(Boolean);
+  Object.assign(f,{title:('SAVED '+(snapshot?.title||f.label)).slice(0,17),badge:snapshot?.badge||'',
+   items:items?.length?items:null,index:0,error:false,stamp:0,due:Infinity})
+ }
+ // Include the transition from the final item back to the first at loop end.
+ const clips=[];
+ for(let i=0;i<queue.length;i++){
+  const id=queue[i],next=queue[(i+1)%queue.length];
+  clips.push({id,cut:false});
+  if(options.cuts&&id<43&&next<43&&id!==next){
+   const effect=({5:45,6:47,9:50,10:43,2:49})[next]||({9:44,10:46})[id];
+   if(effect)clips.push({id:effect,cut:true})
+  }
+ }
+ let cursorNeeded=true,totalMs=0,lastYield=performance.now();
+ for(let i=0;i<clips.length;i++){
+  const {id,cut}=clips[i];
+  choose(id);onProgress(i+1,clips.length,id);
+  const speed=option(id,'tempo')/100;
+  const duration=round(1000*(cut?clipSeconds[id-43]/speed:option(id,'length')||seconds));
+  emit(0,[],0,id);
+  if(id===5||id===56){
+   emit(duration,[],id);totalMs+=duration;
+   // The native clock owns the display and all its glyphs until this point.
+   reset();cursorNeeded=true;continue
+  }
+  const missing=(id===9||id===10)&&!feeds[id].items;
+  if(missing)$('boardText').value='NO SAVED '+(id===9?'WEATHER':'NEWS');
+  let elapsed=0,carry=0,packet=[],holdMs=0,steps=0;
+  function flush(){
+   if(holdMs)emit(holdMs,packet);
+   packet=[];holdMs=0
+  }
+  while(true){
+   // Finish the active ticker even when the timer expires mid-headline.
+   // A 300-character marquee at the slowest speed is under 100k steps.
+   if(++steps>120000)throw Error('Ticker did not finish. Check the saved message and speed.');
+   offlineStamp=elapsed;
+   const {out}=outputFrame(missing?57:id,elapsed*speed/1000);
+   if(cursorNeeded&&isIEE())out.unshift(options.cursor?15:14);
+   cursorNeeded=false;
+   if(out.length>512)throw Error('Frame exceeds the ESP32 packet limit.');
+   const wire=Math.ceil(1000*out.length/rate);
+   carry+=step;
+   const interval=floor(carry);carry-=interval;
+   const done=!crawl||crawl.done;
+   const delay=max(1,wire,done?min(interval,duration-elapsed):interval);
+   if(out.length||holdMs+delay>65535)flush();
+   if(out.length)packet=out;
+   holdMs+=delay;elapsed+=delay;
+   if(done&&elapsed>=duration)break;
+   if(steps%16===0&&performance.now()-lastYield>50){
+    onProgress(i+1,clips.length,id);
+    await new Promise(resolve=>setTimeout(resolve,0));lastYield=performance.now()
+   }
+  }
+  flush();totalMs+=elapsed
+ }
+ offlineStamp=null;
+ return {durationMs:totalMs,clips:clips.length,fps}
+}
+
+// END PLAYLIST RENDERER
+// Save a self-contained show. The encoder runs in a private controller copy
+// so rendering cannot alter the preview's clock or its UART glyph cache.
+const showFields=[...prefs,'cursor','speed','units','place','wxlat','wxlon','source','online','lat','lon'];
+function snapshot(){
+ const values={};
+ for(const key of showFields)values[key]=$(key).type==='checkbox'?$(key).checked:$(key).value;
+ return {v:1,baud,format:framing,timezone:-new Date().getTimezoneOffset(),epoch:Math.floor(Date.now()/1000),
+  output:displayPrefs(),prefs:values,settings:JSON.parse(JSON.stringify(settings)),queue:order.filter(i=>checks.get(i).checked)}
+}
+function restoreShow(s){
+ if(!s||s.v!==1||!s.output||!s.prefs||!s.settings||!Array.isArray(s.queue)||
+    !s.queue.length||s.queue.some(i=>!order.includes(i))||!families.some(f=>f.id===s.output.family))
+  throw Error('This playlist is not compatible with this controller.');
+ const cleanSettings={};
+ for(const id of order){
+  const opts=s.settings[id];
+  if(!opts||typeof opts!=='object')continue;
+  const entry=cleanSettings[id]={};
+  for(const k of Object.keys(defaults))if(Number.isFinite(opts[k]))entry[k]=opts[k];
+  for(const k of ['vertical','cascade'])if(typeof opts[k]==='boolean')entry[k]=opts[k];
+  for(const k of ['word','second'])if(typeof opts[k]==='string')entry[k]=printable(opts[k])
+ }
+ for(const key of showFields){
+  const value=s.prefs[key],el=$(key);
+  if(el.type==='checkbox'){if(typeof value==='boolean')el.checked=value}
+  else if(typeof value==='string'&&value.length<=300){
+   const old=el.value;el.value=value;
+   if(!el.checkValidity()||(!el.value&&key!=='msg'&&key!=='place'))el.value=old
+  }
+ }
+ settings=cleanSettings;
+ for(const [i,b] of checks)b.checked=s.queue.includes(i);
+ $('family').value=s.output.family;
+ $('profile').value=['A','B'].includes(s.output.profile)?s.output.profile:'';
+ $('rowOrder').value=s.output.rowOrder==='reverse'?'reverse':'normal';
+ configureDisplay(s.output);invalidate(9);invalidate(10);saveTune();saveFeeds();remember();
+ $('auto').checked=false;choose(s.queue[0]);redraw=true
+}
+const kb=bytes=>Math.ceil(bytes/1024)+' KiB';
+function crc32(data){
+ let crc=0xffffffff;
+ for(const octet of data){
+  crc^=octet;
+  for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+ }
+ return (~crc)>>>0
+}
+function packetBuilder(capacity){
+ const buffer=new Uint8Array(capacity),view=new DataView(buffer.buffer);
+ let pos=0;
+ const full=()=>{throw new RangeError('Insufficient space for this playlist.')};
+ function emit(delay,bytes,clock=0,marker){
+  const n=marker!=null?65534:clock?65535:bytes.length;
+  if(delay<0||delay>65535||(!delay&&marker==null)||bytes.length>512)throw Error('Invalid playback timing or frame length.');
+  if(pos+4+(n>512?1:n)>capacity)full();
+  view.setUint16(pos,delay,true);view.setUint16(pos+2,n,true);pos+=4;
+  if(n>512)buffer[pos++]=marker??clock;
+  else{buffer.set(bytes,pos);pos+=n}
+ }
+ function finish(config){
+  const header=new TextEncoder().encode(JSON.stringify(config));
+  if(header.length>32768)throw Error('Settings exceed 32 KiB.');
+  const start=8+header.length;
+  if(start+pos>capacity)full();
+  buffer.copyWithin(start,0,pos);buffer.set([80,70,80,49]);view.setUint32(4,header.length,true);buffer.set(header,8);
+  return buffer.subarray(0,start+pos)
+ }
+ return {emit,finish}
+}
+let managing=false,cancelShow=false,storageSession=null;
+function showNotice(text,progress){
+ $('showNote').textContent=text;
+ $('showProgress').hidden=progress==null;
+ if(progress!=null)$('showProgress').value=progress
+}
+function checkJob(){if(cancelShow)throw Error('Canceled. The previous playlist was kept.')}
+async function prepareShow(config,space){
+ const cached={};
+ const wanted=config.queue.filter(i=>i===9||i===10);
+ if(wanted.length){
+  showNotice('Preparing weather and news snapshots…',0);
+  await Promise.all(wanted.map(async i=>{
+   if(!config.prefs.online)return;
+   const f=feeds[i];
+   if(!f.items&&!f.ctrl)await pull(i);
+   for(let n=0;n<100&&f.ctrl;n++){checkJob();await new Promise(r=>setTimeout(r,100))}
+   if(f.items?.length)cached[i]={items:f.items.slice(),title:f.title,badge:f.badge}
+  }))
+ }
+ checkJob();
+ const missing=wanted.filter(i=>!cached[i]).map(i=>names[i]);
+ if(missing.length&&!confirm(missing.join(' and ')+' unavailable. Save with an unavailable message in those slots?'))throw Error('Save canceled.');
+ const box=document.createElement('iframe');box.hidden=true;box.id='studioEncoder';
+ try{
+  await new Promise((resolve,reject)=>{
+   box.onload=resolve;box.onerror=()=>reject(Error('Could not start the playlist renderer.'));
+   box.srcdoc=studioTemplate;document.body.append(box)
+  });
+  const render=box.contentWindow.renderPlaylist;
+  if(typeof render!=='function')throw Error('Could not initialize the playlist renderer.');
+  let fps=+config.prefs.rate;
+  while(fps>=4){
+   checkJob();const out=packetBuilder(space);
+   try{
+    const report=await render({...config,fps,feeds:cached},out.emit,(n,total,id)=>{
+     checkJob();showNotice('Preparing '+n+' / '+total+' · '+names[id]+' · up to '+fps+' fps',.4*n/total)
+    });
+    config.render=report;
+    return out.finish(config)
+   }catch(e){
+    if(!(e instanceof RangeError)||!e.message.startsWith('Insufficient space'))throw e;
+    if(fps===4)break;
+    fps=max(4,floor(fps*.65))
+   }
+  }
+  throw Error('Not enough space to keep both shows. Shorten the playlist or clear the previous save first.')
+ }finally{box.remove()}
+}
+async function manageShow(action){
+ if(managing||$('link').disabled)return;
+ const config=snapshot(),token=$('pair').value.trim().toLowerCase();
+ if(!/^[a-f0-9]{32}$/.test(token)){showNotice('Enter the token from USB setup first.');$('pair').focus();return}
+ if(action==='save'&&(!config.queue.length||(isIEE()&&!config.output.profile))){
+  showNotice(!config.queue.length?'Choose scenes under Playlist & display first.':'Choose your IEE suffix first.');return
+ }
+ if(action==='clear'&&!confirm('Erase the saved playlist and stop automatic playback? Wi-Fi settings will stay on the board.'))return;
+ if(action==='load'&&!confirm('Replace this browser’s playlist, display and animation settings with the saved copy?'))return;
+ managing=true;cancelShow=false;
+ const actions=['saveShow','loadShow','clearShow','checkShow','link'];
+ for(const id of actions)$(id).disabled=true;
+ $('cancelShow').hidden=action!=='save';
+ try{
+  showNotice('Checking ESP32 storage…',0);
+  if(port)await closePort('Live output stopped.');
+  lockOutput(true);
+  const session=storageSession=bridgePort('ws://'+location.hostname+':81/',token,baud,framing,()=>{});
+  const info=await session.storage();
+  checkJob();
+  if(action==='check'){
+   showNotice((info.size?'Power-up playback · '+kb(info.size)+' saved':'No saved show')+' · '+kb(info.free)+' available for a new save.'+(info.fault?' '+info.fault:''));return
+  }
+  if(action==='load'){
+   const header=await session.command({cmd:'load'},v=>v instanceof ArrayBuffer);
+   const show=JSON.parse(new TextDecoder().decode(header));
+   restoreShow(show);showNotice('Loaded '+show.queue.length+' scenes and their settings.');return
+  }
+  if(action==='clear'){
+   await session.command({cmd:'clear'},v=>v.cleared);
+   showNotice('Saved show removed. Power-up playback is off.');return
+  }
+  const data=await prepareShow(config,min(info.free,2097152));
+  checkJob();
+  const fps=config.render.fps;
+  if(info.size&&!confirm('Replace the saved show with '+config.queue.length+' scenes ('+kb(data.length)+', up to '+fps+' fps)?'))throw Error('Save canceled. Previous playlist kept.');
+  showNotice('Writing '+kb(data.length)+' to the ESP32…',.4);
+  await session.command({cmd:'begin',size:data.length,crc32:crc32(data)},m=>m.ready);
+  for(let pos=0;pos<data.length;pos+=512){
+   checkJob();const chunk=data.subarray(pos,pos+512),stop=pos+chunk.length;
+   await session.command(chunk,m=>m.received===stop);
+   showNotice('Saving · '+kb(stop)+' of '+kb(data.length),.4+.59*stop/data.length)
+  }
+  checkJob();$('cancelShow').hidden=true;showNotice('Checking the saved show…',1);
+  await session.command({cmd:'finish',epoch:floor(Date.now()/1000)},m=>m.saved===data.length);
+  showNotice('Saved '+config.queue.length+' scenes · '+kb(data.length)+' · up to '+fps+' fps. Playing now and at power-up. You can close this tab.')
+ }catch(e){showNotice(cancelShow?'Canceled. Previous playlist kept.':e.message)}
+ finally{
+  await storageSession?.close();storageSession=null;managing=false;
+  $('cancelShow').hidden=true;lockOutput(false);
+  for(const id of actions)$(id).disabled=false
+ }
+}
+function initStandalone(imported){
+ $('autoplay').hidden=!onBridge;
+ if(!onBridge)return;
+ $('link').textContent='Go live';
+ for(const action of ['save','load','clear','check'])$(action+'Show').onclick=()=>manageShow(action);
+ $('cancelShow').onclick=()=>{cancelShow=true;storageSession?.close()};
+ if(imported){
+  try{
+   if(confirm('Import the playlist and all display settings sent from Phosphor? Your saved ESP32 show will stay unchanged until you save.')){
+    restoreShow(JSON.parse(imported));showNotice('Settings imported. Enter the device token, then Save to ESP32.')
+   }
+  }catch(e){showNotice('Import failed. '+e.message)}
+ }
+}
+
 let wireEnd=0,frameDue=0;
-if(typeof location!=='undefined')initOutput();
+if(typeof location!=='undefined'&&!renderOnly)initOutput();
 async function tick(){
+ if(renderOnly)return;
  let now=performance.now(),dt=now-last;last=now;
  if(!paused||!(isIEE()?prev.length:priorText)||redraw){
   redraw=false;

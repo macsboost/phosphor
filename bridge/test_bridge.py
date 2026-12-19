@@ -39,6 +39,8 @@ def masked(op, data):
 
 async def packet(reader):
     kind, size = await asyncio.wait_for(reader.readexactly(2), 2)
+    if size == 126:
+        size = int.from_bytes(await reader.readexactly(2), "big")
     return kind & 15, await reader.readexactly(size)
 
 
@@ -93,6 +95,60 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await r.read()
         self.assertIsNone(self.board.uart)
         self.assertIsNone(self.bridge.owner)
+
+    async def test_playlist(self):
+        import binascii
+        import os
+        import tempfile
+        import player
+        from test_player import playlist, packet as frame
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(tmp.name)
+        self.bridge.player = player.Player(self.board)
+        raw = playlist(frame(34, bytes(range(256)) * 2), settings={"24": {"word": "DAVES GARAGE"}})
+        begin = dict(cmd="begin", size=len(raw), crc32=binascii.crc32(raw))
+
+        async def login(size):
+            r, w = await self.connect()
+            w.write(self.hello(mode="playlist"))
+            info = json.loads((await packet(r))[1])
+            self.assertEqual(info["mode"], "playlist")
+            self.assertEqual(info["size"], size)
+            self.assertGreater(info["free"], len(raw))
+            return r, w
+
+        async def command(data):
+            w.write(masked(2, data) if isinstance(data, bytes) else masked(1, json.dumps(data).encode()))
+            return json.loads((await packet(r))[1])
+
+        r, w = await login(0)
+        self.assertTrue((await command(begin))["ready"])
+        self.assertEqual(await command(raw[:512]), {"received": 512})
+        self.assertEqual(await command(raw[512:]), {"received": len(raw)})
+        self.assertEqual(await command(dict(cmd="finish")), {"saved": len(raw)})
+        self.assertFalse(self.bridge.player.paused)
+        w.write(masked(1, b'{"cmd":"load"}'))
+        self.assertEqual(await packet(r), (2, raw[8:8 + int.from_bytes(raw[4:8], "little")]))
+        self.assertFalse(self.board.writes)
+
+        # Drop a session during a replacement. The next login must find the
+        # original data and no abandoned staging file.
+        await command(begin)
+        await command(raw[:7])
+        self.assertTrue(self.bridge.player.paused)
+        w.write(masked(8, b""))
+        await r.read()
+        self.assertFalse(os.path.exists(player.PART))
+        self.assertFalse(self.bridge.player.paused)
+        r, w = await login(len(raw))
+        self.assertEqual(self.bridge.player.config()["settings"]["24"]["word"], "DAVES GARAGE")
+        self.assertEqual(await command(dict(cmd="clear")), {"cleared": True})
+        self.assertEqual(self.bridge.player.size(), 0)
+        w.write(masked(8, b""))
+        await r.read()
 
     async def test_rejections(self):
         await self.connect("https://unrelated.invalid")

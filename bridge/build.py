@@ -77,14 +77,17 @@ def payload():
         out.write(html)
     with TemporaryDirectory() as tmp:
         # Also check main.py against the target parser. The boot entry stays plain text.
-        for module in ("main", "phosphor"):
+        files = {}
+        for module in ("main", "phosphor", "player", "clockface"):
             subprocess.run([sys.executable, "-m", "mpy_cross", "-o", str(Path(tmp) / (module + ".mpy")),
                             module + ".py"], cwd=ROOT, check=True)
-        code = (Path(tmp) / "phosphor.mpy").read_bytes()
-    if code[:2] != b"M\x06":
-        raise ValueError("Expected portable MicroPython v6 bytecode")
-    return {"main.py": (ROOT / "main.py").read_bytes(), "phosphor.mpy": code,
-            "index.html.gz": compressed.getvalue()}
+            if module != "main":
+                code = (Path(tmp) / (module + ".mpy")).read_bytes()
+                if code[:2] != b"M\x06":
+                    raise ValueError("Expected portable MicroPython v6 bytecode")
+                files[module + ".mpy"] = code
+    files.update({"main.py": (ROOT / "main.py").read_bytes(), "index.html.gz": compressed.getvalue()})
+    return files
 
 
 def filesystem(files):

@@ -118,14 +118,23 @@ async def read_frame(reader):
 
 
 async def reply(writer, payload, opcode=1):
-    # Server control frames and all bridge replies fit in a short frame.
-    writer.write(bytes((128 | opcode, len(payload))) + payload)
+    n = len(payload)
+    if n <= 125:
+        writer.write(bytes((128 | opcode, n)) + payload)
+    else:
+        writer.write(bytes((128 | opcode, 126, n >> 8, n & 255)))
+        # Stream the editor state without creating a second full-size copy.
+        for at in range(0, n, 1024):
+            writer.write(payload[at:at + 1024])
+            await writer.drain()
     await writer.drain()
 
 
-async def ping(writer):
+async def ping(writer, session=None):
     while True:
         await asyncio.sleep(30)
+        if session and session.sending_header:
+            continue  # A large binary reply is still draining in chunks.
         try:
             await reply(writer, b"", 9)
         except OSError:
@@ -133,13 +142,60 @@ async def ping(writer):
 
 
 class Bridge:
-    def __init__(self, board):
+    def __init__(self, board, player=None, clock=None):
         self.board = board
         self.owner = None
+        self.player = player
+        self.clock = clock
+        self.maintenance = False
+        self.sending_header = False
+
+    def set_time(self, msg):
+        epoch = msg.get("epoch")
+        if self.clock and type(epoch) is int and 1704067200 <= epoch < 4102444800:
+            self.clock.set_time(epoch)
+
+    async def storage(self, writer, kind, msg):
+        player = self.player
+        if kind == 2 and msg:
+            count = player.append(msg)
+            await reply(writer, ('{"received":%d}' % count).encode())
+            return
+        if kind != 1:
+            raise ValueError("expected playlist command")
+        req = json.loads(msg.decode())
+        action = req.get("cmd") if isinstance(req, dict) else None
+        if action == "load":
+            data = player.header()
+            if not data:
+                raise ValueError("no playlist on this board")
+            self.sending_header = True
+            try:
+                await reply(writer, data, 2)
+            finally:
+                self.sending_header = False
+        elif action == "begin":
+            await player.pause()
+            player.begin(req.get("size"), req.get("crc32"))
+            await reply(writer, b'{"ready":true}')
+        elif action == "finish":
+            size = player.finish()
+            self.set_time(req)
+            player.resume()
+            await reply(writer, ('{"saved":%d}' % size).encode())
+        elif action == "clear":
+            await player.pause()
+            player.abort()
+            player.clear()
+            player.resume()
+            await reply(writer, b'{"cleared":true}')
+        else:
+            raise ValueError("unknown playlist command")
 
     async def serve(self, reader, writer):
         upgraded = False
         heartbeat = None
+        storage = False
         try:
             fields = await asyncio.wait_for(headers(reader), 5)
             writer.write(handshake(fields, self.board.ip()))
@@ -149,12 +205,25 @@ class Bridge:
             if kind != 1:
                 raise ValueError("send a JSON hello")
             baud, fmt = login(msg, self.board.token)
-            if self.owner is not None:
+            hello = json.loads(msg.decode())
+            mode = hello.get("mode", "live")
+            if mode not in ("live", "playlist") or (mode == "playlist" and not self.player):
+                raise ValueError("unsupported session mode")
+            if self.owner is not None or self.maintenance:
                 raise ValueError("bridge busy")
             self.owner = writer
-            self.board.open_uart(baud, fmt)
-            await reply(writer, json.dumps({"v": 1, "ok": True, "baud": baud, "format": fmt}).encode())
-            heartbeat = asyncio.create_task(ping(writer))
+            storage = mode == "playlist"
+            self.set_time(hello)
+            if storage:
+                info = {"v": 1, "ok": True, "mode": mode, "free": self.player.capacity(),
+                        "size": self.player.size(), "fault": self.player.error[:80]}
+            else:
+                if self.player:
+                    await self.player.pause()
+                self.board.open_uart(baud, fmt)
+                info = {"v": 1, "ok": True, "baud": baud, "format": fmt}
+            await reply(writer, json.dumps(info).encode())
+            heartbeat = asyncio.create_task(ping(writer, self))
             while True:
                 kind, msg = await asyncio.wait_for(read_frame(reader), 120)
                 if kind == 8:
@@ -164,6 +233,8 @@ class Bridge:
                     await reply(writer, msg, 10)
                 elif kind == 10:
                     continue
+                elif storage:
+                    await self.storage(writer, kind, msg)
                 elif kind == 2 and msg:
                     await self.board.write(msg)
                     await reply(writer, ('{"ack":%d}' % len(msg)).encode())
@@ -186,8 +257,15 @@ class Bridge:
             if heartbeat:
                 heartbeat.cancel()
             if self.owner is writer:
-                self.owner = None
-                self.board.close_uart()
+                try:
+                    if storage:
+                        self.player.abort()
+                    else:
+                        self.board.close_uart()
+                finally:
+                    if self.player:
+                        self.player.resume()
+                    self.owner = None
             writer.close()
             await writer.wait_closed()
 
@@ -282,7 +360,22 @@ async def console(board, bridge):
                 if data:
                     try:
                         req = json.loads(data.decode())
-                        print(json.dumps(board.command(req, bridge.owner is not None)))
+                        if isinstance(req, dict) and req.get("cmd") in ("reset", "setup"):
+                            if bridge.owner is not None:
+                                raise ValueError("disconnect display before setup")
+                            bridge.maintenance = True
+                            try:
+                                await bridge.player.pause()
+                                if req["cmd"] == "reset":
+                                    bridge.player.clear()
+                                    board.command(req, False)
+                                else:
+                                    print(json.dumps(board.command(req, False)))
+                            finally:
+                                bridge.maintenance = False
+                                bridge.player.resume()
+                        else:
+                            print(json.dumps(board.command(req, bridge.owner is not None)))
                     except ValueError as exc:
                         print(json.dumps({"error": str(exc)}))
                     except Exception:
@@ -294,8 +387,13 @@ async def console(board, bridge):
 
 
 async def main():
+    import player
+    import clockface
     board = Board()
-    bridge = Bridge(board)
+    saved = player.Player(board)
+    bridge = Bridge(board, saved, clockface)
+    playback = asyncio.create_task(saved.run())
+    ntp = asyncio.create_task(clockface.sync_ntp(board))
     site = await asyncio.start_server(webpage, "0.0.0.0", 80, backlog=2)
     endpoint = await asyncio.start_server(bridge.serve, "0.0.0.0", 81, backlog=2)
     await console(board, bridge)
