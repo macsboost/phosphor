@@ -1,20 +1,25 @@
-# Phosphor 2.0
+# Phosphor 2.1
 
 Single-file Web Serial controller for a 20 × 2 IEE VFD. [Open Phosphor in your browser](https://macsboost.github.io/phosphor/) using desktop Chrome or Edge. No package installation or build step is needed.
 
-## Playing Phosphor 2.0
+## Playing Phosphor 2.1
 
 Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
-There are 51 selectable modes, including eight interludes and one calibration pattern. Some scenes appear in more than one group.
+There are 56 selectable modes, including eight interludes and one calibration pattern. Some scenes appear in more than one group.
 
 | Collection | Scenes |
 | --- | --- |
 | Premiere | Warp Drive, Vector Cube, Double Helix, Night Drive, PHOS, Turbo, Orbit, Liquid, Invasion, Afterburner |
 | Additional 3D scenes | Hyperspace, Torus, Terrain, MACSBOOST, Sound City, Wormhole, Chessboard |
+| MACSBOOST | MACSBOOST, Barrel Roll, Domino, Swing Doors, Ripple, Vortex |
 | Additional characters | Shades, Robot, Reef, Rocket, Skull, Visitor, Dino, Pulse, Saucer, Cat |
 | Additional effects | Plasma, Digital Rain, Radar, Scatter, Scope |
 | Interludes | Jet Banner, Heat Theft, Clockwork, Lunch Break, Bass Ball, Storm Front, Burnout, World Report |
+
+**Scene controls** appear below the preview. Changes are saved for each scene in this browser. Speed scales movement while playlist time sets the real seconds per scene. Move playlist time fully left to follow the global setting. Brightness cap can lower the global or nighttime level. Reset scene restores just the current scene. Dot test has no motion controls. Clock speed adjusts digit roll, and Spectrum speed affects its demo input. Automatic interludes follow their animation speed and finish before switching.
+
+**MACSBOOST** groups the original flip with five new versions. Choose Play this group to loop them. Perspective adjusts depth independently for each version. The new flips use built-in lettering when facing forward to leave slots free for moving letters.
 
 **PHOS** follows the pointer within the page, tracks a ball, watches a snippet of the marquee and falls asleep after 45 seconds without page input. Move or click to wake him. He responds to active audio and available weather or feed errors. This is a local animation with scripted behavior. Select PHOS manually with Playlist off to see the entire routine.
 
@@ -28,7 +33,7 @@ There are 51 selectable modes, including eight interludes and one calibration pa
 
 Use the same profile that worked in 1.2. For a new display, confirm IEE native mode, European font, 19200 baud and 8N1. Select Dot test and check the diagonal before trying animation. Keep the page visible and close other applications using the COM port. The browser asks you to choose the port. There is no serial readback.
 
-The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 2.0 animation pack and brightness commands have been tested in software only.
+The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 2.1 animation pack and brightness commands have been tested in software only.
 
 ## Tickers
 
