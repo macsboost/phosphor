@@ -1,4 +1,4 @@
-# Phosphor 1.6
+# Phosphor 1.7
 
 Single-file Web Serial controller for a 20 × 2 IEE VFD. Open the downloaded Phosphor.html in desktop Chrome or Edge. No package installation or build step is needed.
 
@@ -21,7 +21,7 @@ Weather and News finish the item in progress before rotating. Marquee resumes on
 ## Controls
 
 - **Clock** shows local 24-hour time and seconds. Minute changes roll in from the rightmost digit.
-- **Spectrum** pairs ten frequency bands with falling peak markers. Click Microphone or Share audio and include a tab or system audio track. The browser may ask to share video as well. Phosphor uses only the audio track for analysis and never uploads it. Stop audio ends capture. The original Equalizer remains a synthetic animation.
+- **Spectrum** uses 20 logarithmic bands from 45 Hz to 16 kHz, one per character column. Peak indicators default to on and the setting is saved locally. Each peak holds for 220 ms and then drops one internal level every 90 ms. Markers snap to the available rows and appear when separated from the bar. With peaks enabled the bars use stepped heights to leave room for the markers. Disable peaks for all 14 pixel heights. Click Microphone or Share audio and include a tab or system audio track. The browser may ask to share video as well. Phosphor uses only the audio track for analysis and never uploads it. Stop audio ends capture. The original Equalizer remains a synthetic animation.
 - **Aquarium** uses two animated fish and two bubble streams.
 - **Aircraft** starts with a labeled demo. Enter coordinates or use location, then click Start live. Requests go to [ADSB.lol](https://api.adsb.lol/docs) with the coordinates rounded to two decimals and the radius in nautical miles. The feed refreshes every 30 seconds and cycles through aircraft every six seconds. Distance is approximate. Coverage, browser cross-origin support and service availability vary. Stop feed returns to demo. For entertainment only.
 - **Playlist** rotates the selected scenes at the chosen interval. Dot test stops rotation. Pause freezes animation while audio capture, flight refresh and scheduled brightness remain active.
