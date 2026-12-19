@@ -1,0 +1,125 @@
+"""Run the firmware's actual handlers with loopback sockets and a fake UART."""
+import asyncio
+import json
+import unittest
+from unittest.mock import AsyncMock, patch
+
+import phosphor
+
+
+class FakeBoard:
+    token = "abcd" * 8
+
+    def __init__(self):
+        self.uart = None
+        self.writes = []
+        self.drained = asyncio.Event()
+
+    def ip(self):
+        return "127.0.0.1"
+
+    def open_uart(self, baud, fmt):
+        self.uart = (baud, fmt)
+
+    def close_uart(self):
+        self.uart = None
+
+    async def write(self, message):
+        self.writes.append(message)
+        await self.drained.wait()
+
+
+def masked(op, data):
+    header = bytes((128 | op, 128 | min(126, len(data))))
+    if len(data) >= 126:
+        header += len(data).to_bytes(2, "big")
+    mask = b"test"
+    return header + mask + bytes(c ^ mask[i % 4] for i, c in enumerate(data))
+
+
+async def packet(reader):
+    kind, size = await asyncio.wait_for(reader.readexactly(2), 2)
+    return kind & 15, await reader.readexactly(size)
+
+
+class Tests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.board = FakeBoard()
+        self.bridge = phosphor.Bridge(self.board)
+        self.server = await asyncio.start_server(self.bridge.serve, "127.0.0.1", 0)
+        self.addCleanup(self.server.close)
+
+    async def connect(self, origin="http://127.0.0.1"):
+        reader, writer = await asyncio.open_connection("127.0.0.1", self.server.sockets[0].getsockname()[1])
+        self.addCleanup(writer.close)
+        req = ("GET / HTTP/1.1\r\nHost: 127.0.0.1:81\r\n"
+               "Upgrade: websocket\r\nConnection: keep-alive, Upgrade\r\n"
+               "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n")
+        if origin:
+            req += "Origin: " + origin + "\r\n"
+        writer.write((req + "\r\n").encode())
+        status = await reader.readuntil(b"\r\n\r\n")
+        if origin == "https://unrelated.invalid":
+            self.assertIn(b"403 Forbidden", status)
+            return
+        self.assertIn(b"101 Switching Protocols", status)
+        self.assertIn(b"s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", status)
+        return reader, writer
+
+    def hello(self, **fields):
+        data = dict(v=1, token=self.board.token, baud=19200, format="8N1")
+        data.update(fields)
+        return masked(1, json.dumps(data).encode())
+
+    async def test_delivery(self):
+        r, w = await self.connect()
+        w.write(self.hello())
+        self.assertTrue(json.loads((await packet(r))[1])["ok"])
+        self.assertEqual((19200, "8N1"), self.board.uart)
+        other, busy = await self.connect(None)
+        busy.write(self.hello())
+        self.assertIn(b"busy", (await packet(other))[1])
+        w.write(masked(9, b"hello"))
+        self.assertEqual((10, b"hello"), await packet(r))
+        payload = bytes(range(256)) * 2
+        w.write(masked(2, payload))
+        await asyncio.sleep(.05)
+        self.assertEqual(self.board.writes, [payload])
+        self.assertFalse(r._buffer, "acknowledged before UART drain")
+        self.board.drained.set()
+        self.assertEqual({"ack": 512}, json.loads((await packet(r))[1]))
+        w.write(masked(8, b""))
+        self.assertEqual(8, (await packet(r))[0])
+        await r.read()
+        self.assertIsNone(self.board.uart)
+        self.assertIsNone(self.bridge.owner)
+
+    async def test_rejections(self):
+        await self.connect("https://unrelated.invalid")
+        for bad in (self.hello(token="wrong"), self.hello(baud=0), self.hello(format="9N1"),
+                    masked(2, b"no login"), masked(1, b"x" * 513), b"\x81\x05hello"):
+            r, w = await self.connect()
+            w.write(bad)
+            self.assertIn("error", json.loads((await packet(r))[1]))
+            self.assertEqual(8, (await packet(r))[0])
+        self.assertFalse(self.board.writes)
+
+    async def test_provisioning(self):
+        req = {"ssid": "Home", "password": "test-only"}
+        self.assertEqual(("Home", "test-only", 4), phosphor.setup_values(req, "ESP32-C3"))
+        self.assertEqual(("Home", "test-only", 47), phosphor.setup_values(dict(req, tx=47), "ESP32-S3"))
+        for bad in (dict(req, tx=2), dict(req, tx=21), dict(req, password=""), dict(req, ssid="é"*17)):
+            with self.assertRaises(ValueError):
+                phosphor.setup_values(bad, "ESP32-C3")
+
+    async def test_server_ping(self):
+        fake = AsyncMock(side_effect=[None, asyncio.CancelledError])
+        with patch.object(phosphor.asyncio, "sleep", fake), patch.object(phosphor, "reply", AsyncMock()) as reply:
+            with self.assertRaises(asyncio.CancelledError):
+                await phosphor.ping("client")
+            fake.assert_called_with(30)
+            reply.assert_awaited_once_with("client", b"", 9)
+
+
+if __name__ == "__main__":
+    unittest.main()

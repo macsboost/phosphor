@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Phosphor • IEE 20×2</title>
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Phosphor • Serial & Wi-Fi VFD Studio</title>
 <style>
 body{background:#101517;color:#e7edea;font:16px/1.5 system-ui;margin:7vh auto;width:min(92%,960px)}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{letter-spacing:-2px;font-size:36px;margin:0}small,output,b{font:13px monospace;letter-spacing:1px;color:#89eed7}canvas{width:100%;display:block;filter:drop-shadow(0 0 5px #00ffbe66)}article{background:#041414;border:9px solid #30383a;border-radius:16px;box-shadow:inset 0 4px 20px black,0 10px 30px #0005;padding:4% 3%;margin:22px 0}button,select,input{padding:11px;background:#20292c;color:inherit;border:1px solid #455155;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button,select{cursor:pointer}button.active,button:hover{color:#101517;background:#8df5d9}input[type=text]{width:100%;margin:8px 0 18px}p,label,details{color:#aebfc2;font-size:14px}details{border-top:1px solid #394348;margin-top:22px;padding-top:16px}summary{cursor:pointer;color:white}output{display:block;margin:16px 0}a{color:#8df5d9}
 body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-color:#77edd2;vertical-align:middle}details section{margin:14px 0;gap:16px}summary{font-weight:600}section.strip{margin-top:18px}#queue label{color:#ceeee7}button:disabled{opacity:.5}#modes button{font-size:14px;padding:9px 12px}#level{min-width:72px}#glass{transition:opacity .25s}
@@ -23,12 +23,35 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 #flipTools[hidden]{display:none}
 #tune #cascade{width:16px;height:16px;display:inline-block;margin:0 4px 0 0}
 #flipTools select{padding:4px 8px;margin-left:6px}
+#displaySetup [hidden],#boardTools[hidden]{display:none}
+#displaySetup select,#displaySetup input,#displaySetup button{padding:7px 10px;font-size:14px}
+#displaySetup .config{display:grid;grid-template-columns:2fr 2fr repeat(4,1fr);gap:10px;margin-top:14px}
+.config label{font-size:12px;min-width:0}
+#displaySetup .config select{display:block;width:100%;margin-top:5px;padding:8px 5px}
+#displaySetup .connections,#displaySetup #remoteHelp section{gap:10px;margin:10px 0}
+#displaySetup #deviceIP{width:190px;margin:0}
+#link{background:#89eed7;color:#102724;border-color:#89eed7;font-weight:600}
+#install{margin-left:auto}
+#status{font:13px/1.5 monospace;padding:0;color:#95ffdf;margin:8px 0}
+#displaySetup p{margin:9px 0}
+#boardTools{margin-top:10px}
+#boardText{display:block;resize:vertical;width:100%;box-sizing:border-box;font:16px/1.4 monospace;background:#10191d;color:#93ffe0;border:1px solid #455155;border-radius:7px;padding:7px;margin-top:4px}
+@media(max-width:900px){#displaySetup .config{grid-template-columns:repeat(4,minmax(0,1fr))}#displaySetup .config label:nth-child(-n+2){grid-column:span 2}}
+@media(max-width:510px){#displaySetup .config{grid-template-columns:1fr 1fr}#install{margin:0}}
+#badge{text-decoration:none}#badge:hover{border-color:#89eed7;color:#89eed7}
+#displaySetup{scroll-margin:16px}
+#displaySetup .config.rom{grid-template-columns:2fr repeat(4,1fr)}
+@media(max-width:900px){#displaySetup .config.rom{grid-template-columns:repeat(4,minmax(0,1fr))}#displaySetup .config.rom label:first-child{grid-column:1/-1}}
+@media(max-width:510px){#displaySetup .config.rom{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){#badge{display:block;padding:4px 7px;font-size:11px}}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.6</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.0</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
 <section class="transport"><button id="back" aria-label="Previous scene">‹</button><button id="pause">Pause</button><button id="forward" aria-label="Next scene">›</button><label><input type="checkbox" id="auto"> Playlist</label><select id="duration" aria-label="Time per scene"><option value="8">8 sec</option><option value="15" selected>15 sec</option><option value="30">30 sec</option><option value="60">1 min</option></select><small id="next"></small></section>
+<div id="boardTools" hidden><label>Text board · <span id="boardSize"></span><textarea id="boardText" spellcheck="false" maxlength="800" wrap="off">PHOSPHOR
+DISPLAY READY</textarea></label></div>
 <div id="tune">
 <div id="wordTools" hidden><label id="wordLabel"><span id="wordCount"></span><bdi id="firstLabel">Line 1</bdi><input type="text" id="wordInput" maxlength="20" placeholder="MACSBOOST" title="Up to 20 printable ASCII characters" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
 <label id="secondLabel"><span id="secondCount"></span>Line 2<input type="text" id="secondInput" maxlength="20" placeholder="Optional flip side" title="Leave blank for one message" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
@@ -51,10 +74,30 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 <label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
 <section><label><input id="cursor" type=checkbox> Show VFD cursor</label><label>Frame limit <select id="rate"><option>10</option><option>20</option><option selected>30</option><option>45</option><option>60</option></select></label></section>
 </details>
-<details open><summary>Serial output</summary>
-<p>Use desktop Chrome or Edge to connect your display. Use only a matching IEE 036X2 in native mode with the European font and 19200 8N1. Check the label and <a href="https://www.vfdworld.com/techdocs/IEE_03602-122_2x20_VFD.pdf#page=30">manual</a> first. Choose the display's COM port. No device identification or readback. Start at 10 fps with Dot test. Expect a diagonal from upper left plus two dots at the bottom right in every cell. If incorrect, disconnect. Custom patterns load into unused slots. Resync rebuilds the display once.</p>
-<section><select id="profile"><option value="">Select model suffix</option><option value="A">100 / 105 / 122 / 124 / 130 / 134</option><option value="B">106 / 116 / 120 / 121 / 151 / 160</option></select><button id="link">Connect</button><button id="sync">Resync</button></section></details><details><summary>Playlist &amp; display</summary>
-<p>Play this group replaces this selection. All scenes selects everything except Dot test. Animated transitions play before selected Originals. Choose scenes in rotation. Dot test stays manual. Click any scene to start its timer again.</p>
+<details open id="displaySetup"><summary>Display &amp; connection</summary>
+<div class="config" id="hardwareForm">
+<label>Display family<select id="family"></select></label>
+<label id="suffix">IEE model suffix<select id="profile"><option value="">Choose a suffix</option><option value="A">100 / 105 / 122 / 124 / 130 / 134</option><option value="B">106 / 116 / 120 / 121 / 151 / 160</option></select></label>
+<label>Layout<select id="geometry"></select></label>
+<label>Baud<select id="baud"></select></label>
+<label>Framing<select id="framing"></select></label>
+<label>Row order<select id="rowOrder"><option value="normal">Normal</option><option value="reverse">Reversed</option></select></label>
+</div>
+<p class="subtle"><span id="capabilities"></span> <a id="manual" target="_blank" rel="noopener noreferrer">Manual ↗</a></p>
+<section class="connections">
+<label id="routeLabel">Output <select id="route"><option value="usb">USB / Serial</option><option value="bridge">ESP32 / Wi-Fi</option></select></label>
+<label id="pairLabel" hidden>Device token <input id="pair" type="password" autocomplete="off" maxlength="32" size="23"></label>
+<button id="link">Connect</button><button id="sync">Resync</button><button id="testBoard" title="Show full-width editable text">Text board</button>
+<a id="install" href="https://macsboost.github.io/phosphor/install.html" target="_blank" rel="noopener noreferrer">Program ESP32 ↗</a>
+</section>
+<div id="remoteHelp" hidden>
+<p>On the same trusted Wi-Fi, open the controller served by your ESP32. Your display settings will carry over. Keep that tab open during playback.</p>
+<section><input type="text" id="deviceIP" aria-label="ESP32 LAN address" placeholder="192.168.1.42" spellcheck="false"><button id="openDevice">Open controller ↗</button></section>
+</div>
+<p id="status" role="status">Preview only</p>
+</details>
+<details><summary>Playlist &amp; display</summary>
+<p>Play this group replaces this selection. All scenes excludes Dot test and Text board. Animated transitions play before selected Originals. Choose scenes in rotation. Dot test stays manual. Click any scene to start its timer again.</p>
 <section id="queue"></section>
 <section><label>Brightness <input type="range" min="1" max="8" id="light" value="8"></label><b id="level"></b><label><input type="checkbox" id="dim"> Night mode</label><label>From <input type="time" id="from" value="22:00"></label><label>Until <input type="time" id="until" value="07:00"></label><label>Night brightness <input type="range" min="1" max="8" id="night" value="2"></label></section>
 <p>Local PC time • 1 is dimmest, 8 is brightest. The hardware brightness limit still applies.</p>
@@ -74,10 +117,76 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 <section><label>Latitude <input id="lat" type="number" min="-90" max="90" step="any" value="34.93"></label><label>Longitude <input id="lon" type="number" min="-180" max="180" step="any" value="-81.03"></label><label>Radius (NM) <input type="number" min="1" max="100" id="radius" value="30"></label></section>
 <section><button id="locate">Use my location</button><button id="live">Start live</button><button id="stop">Stop feed</button></section>
 <p id="flightState">Demo aircraft • live feed off</p></details>
-<p id="status">Preview only · built-in font approximated. Keep this tab visible during playback.</p>
+
 <script>
 const $=id=>document.getElementById(id),ctx=$('glass').getContext('2d'),A=[33,15,34,16,35,17,0,18,29,11,30,12,31,13,32,14,25,7,26,8,27,9,28,10,21,3,22,4,23,5,24,6,0,0,0,0,19,1,20,2],B=[29,20,11,2,28,19,10,1,31,22,13,4,30,21,12,3,33,24,15,6,32,23,14,5,35,26,17,8,34,25,16,7,0,0,0,0,0,27,18,9];
 function pack(s,map){let out=[0,0,0,0,0];map.forEach((n,i)=>{if(n&&s[n-1]=='1')out[i>>3]|=128>>(i%8)});return out}
+// BEGIN VFD PROFILES
+// Text drivers use the host's current serial settings. These commands never
+// change the module's stored baud rate or upload IEE user-defined glyphs.
+const vfdProfiles=[
+ {id:'epson110',name:'Epson DM-D110',layouts:['20x2'],baud:9600,bauds:[2400,4800,9600,19200,38400,57600,115200],formats:['8N1','8E1'],
+  note:'ESC/POS customer display, standalone serial mode. Match the DIP switches. DTR/DSR flow control is not monitored.',
+  source:'https://download4.epson.biz/sec_pubs/pos/reference_en/escpos_dm/commands.html'},
+ {id:'epson210',name:'Epson DM-D210',layouts:['20x2'],baud:9600,bauds:[2400,4800,9600,19200,38400,57600,115200],formats:['8N1','8E1'],
+  note:'Standalone ESC/POS customer display. Match the DIP switches. No cursor command or DTR/DSR monitoring.',
+  source:'https://files.support.epson.com/pdf/pos/bulk/dm-d110_d210_trg_en_revd.pdf'},
+ {id:'matrix',name:'Matrix Orbital VK series',layouts:['20x2','16x2','20x4'],baud:19200,bauds:[9600,19200,38400,57600,115200],formats:['8N1'],
+  note:'VK202-25 (20×2), VK162-12 (16×2) or VK204-25 (20×4). Check PCB revision, interface jumpers and saved speed.',
+  source:'https://www.matrixorbital.ca/manuals/vk-series'},
+ {id:'noritake',name:'Noritake CU40026-TW200A',layouts:['40x2'],baud:19200,bauds:[1200,2400,4800,9600,19200],formats:['8E1','8N1'],
+  note:'TTL asynchronous serial in Quick Write mode. Factory parity is even. Match J0–J4. Use a compatible level interface.',
+  source:'https://highnessmicro.com/datasheets/CU40026-TW200A.pdf'},
+ {id:'ansi',name:'Generic ANSI / VT text',layouts:['20x2','16x1','16x2','20x1','20x4','24x2','40x2','40x4'],baud:9600,bauds:[1200,2400,4800,9600,19200,38400,57600,115200],formats:['8N1'],
+  note:'Only for devices supporting ANSI CUP positioning and DEC cursor and wrap controls. Check the device manual.',
+  source:'https://invisible-island.net/xterm/ctlseqs/ctlseqs.html'}
+];
+function vfdEncode(id,cols,rows,cells,previous=null){
+ const profile=vfdProfiles.find(p=>p.id===id);
+ if(!profile||!Number.isInteger(cols)||!Number.isInteger(rows)||!profile.layouts.includes(cols+'x'+rows))throw RangeError('Unsupported VFD profile or layout');
+ const size=cols*rows;
+ if(cells?.length!==size)throw RangeError('VFD frame length does not match layout');
+ const refresh=previous?.length!==size;
+ const printable=c=>Number.isInteger(c)&&c>=32&&c<=126?c:63;
+ const bytes=s=>Array.from(s,c=>c.charCodeAt(0));
+ let setup,move;
+ switch(id){
+  case 'epson110':
+  case 'epson210':
+   // US MD1 (overwrite), US C (only on the DM-D110), US $ (column, row).
+   setup=id==='epson110'?[31,1,31,67,0]:[31,1];
+   move=(x,y)=>[31,36,x+1,y+1];break;
+  case 'matrix':
+   // Auto-scroll off, underline off, block cursor off, then FE G.
+   setup=[254,82,254,75,254,84];
+   move=(x,y)=>[254,71,x+1,y+1];break;
+  case 'noritake':
+   // DC1 overwrite, DC6 cursor off, CT0 international, ESC H address.
+   setup=[17,22,24];
+   move=(x,y)=>[27,72,y*cols+x];break;
+  case 'ansi':
+   setup=bytes('\x1b[?7l\x1b[?25l');
+   move=(x,y)=>bytes('\x1b['+(y+1)+';'+(x+1)+'H');break;
+  default:throw RangeError('No encoder for this display');
+ }
+ const out=refresh?setup:[];
+ for(let y=0;y<rows;y++){
+  // Start each run at an absolute position. Bridge unchanged cells only
+  // when resending them costs no more bytes than a separate cursor move.
+  let last=-1;
+  for(let x=0;x<cols;x++){
+   const i=y*cols+x;
+   if(!refresh&&printable(previous[i])===printable(cells[i]))continue;
+   const cursor=move(x,y);
+   if(last===-1||x-last-1>cursor.length)out.push(...cursor);
+   else for(let j=last+1;j<x;j++)out.push(printable(cells[y*cols+j]));
+   out.push(printable(cells[i]));last=x
+  }
+ }
+ return out
+}
+
+// END VFD PROFILES
 let mode=0,t=0,paused=false,ram=[],prev=[],writer,port,deadline=0,last=performance.now(),frames=0,bytes=0,start=last;
 const names=['Rally','Equalizer','Marquee','Wave','Dot test','Clock','Spectrum','Aquarium','Aircraft','Weather','News'],notes=['A single ball travels across both rows. Paddles follow the return.','Simulated audio • 20 bands, 15 levels, seven shared patterns.','Local clock and a pixel-by-pixel crawl. Edit the message below.','A traveling wave repeats every three cells across the glass.','Calibration pattern • check orientation and dot order.','Local time • rolling hours and minutes with seconds at right.','20 bands • 45 Hz to 16 kHz • select an audio source below.','Two fish swim through rising bubbles.','Nearby traffic • enable the live feed below.','Local conditions and today’s forecast • set coordinates under Weather, news & scrolling.','Rolling headlines • choose your source under Weather, news & scrolling.'];
 let crawl=null;
@@ -140,6 +249,8 @@ const categories=[
  ['MACSBOOST',[24,51,52,53,54,55]]
 ];
 for(const [name,note] of shows){names.push(name);notes.push(note)}
+names.push('Text board');notes.push('Enter one line per row. This manual scene follows the selected display layout.');
+categories[0][1].push(57);
 let pointer={x:0,y:0,at:-1e6},activeAt=performance.now(),surprise=-1e6,category=1;
 const tau=2*Math.PI,{sin,cos,abs,min,max,floor,round,hypot}=Math;
 const clamp=(x,a=0,b=1)=>max(a,min(b,x)),frac=x=>x-floor(x),rand=i=>frac(sin(i*37.719+3.1)*43758.5453);
@@ -640,7 +751,7 @@ function syncTune(id){
  tuneId=id;
  const logo=logoIds.includes(id);
  const editable=logo||id===41;
- $('tune').hidden=id===4;$('tune').className=logo?'word logo':editable?'word':'';
+ $('boardTools').hidden=id!==57;$('tune').hidden=id===4||id===57;$('tune').className=logo?'word logo':editable?'word':'';
  $('wordTools').hidden=!editable;
  $('applyWord').hidden=!logo;
  $('firstLabel').textContent=logo?'Line 1':'Text';
@@ -670,7 +781,7 @@ let transition=null;
 const clipSeconds=[5.9,3.95,3.95,5.95,3.8,2.95,5.95,3.95];
 function choose(i){
  transition=null;crawl=null;
- if(i===4)$('auto').checked=false;
+ if(i===4||i===57)$('auto').checked=false;
  if(i===6){resetPeaks();$('sound').open=true}
  if(i===8)$('radar').open=true;
  mode=i;t=motion=0;$('desc').textContent=notes[i];syncTune(i);$('now').textContent=names[i];
@@ -682,7 +793,7 @@ names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.s
 showGroup(1);choose(12);
 const order=[5,9,10,6,7,8,0,1,2,3,...shows.map((_,i)=>11+i)],checks=new Map();
 function playGroup(all){
- const ids=all?order:categories[category][1].filter(i=>i!==4);
+ const ids=all?order:categories[category][1].filter(i=>i!==4&&i!==57);
  for(const [i,b] of checks)b.checked=ids.includes(i);
  $('auto').checked=true;paused=false;$('pause').textContent='Pause';choose(ids[0]);remember()
 }
@@ -1139,7 +1250,7 @@ function ticker(id,time,dot,print){
   const text=feed?feed.items[i]:custom;
   const strip=wideStrip(text||'');
   const start=!feed&&marqueeResume?.custom===custom?marqueeResume.pos:0;
-  crawl={id,custom,strip,pos:start,last:time,frac:0,done:false,title:feed?.title,badge:feed?.badge,index:i,total:feed?.items.length};
+  crawl={id,custom,text,strip,pos:start,last:time,frac:0,done:false,title:feed?.title,badge:feed?.badge,index:i,total:feed?.items.length};
  }
  const c=crawl;
  c.frac+=Math.max(0,Math.min(.15,time-c.last))*(+$('speed').value||16);c.last=time;
@@ -1244,7 +1355,7 @@ function compile(frame){
  const count=new Map(),tiles=cells.map((_,i)=>{
   let s='';
   for(let j=0;j<35;j++)s+=pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5];
-  if(((tickerRow&&i>=20)||analyzer)&&romByDots.has(s)&&s.includes('1')){
+  if(((tickerRow&&(frame.reverseTicker?i<20:i>=20))||analyzer)&&romByDots.has(s)&&s.includes('1')){
    cells[i]=romByDots.get(s);return ''
   }
   if(s.includes('1'))count.set(s,(count.get(s)||0)+1);
@@ -1328,32 +1439,280 @@ function compile(frame){
 }
 const font={...romDots},buf=document.createElement('canvas');buf.width=5;buf.height=7;const g=buf.getContext('2d',{willReadFrequently:true});
 function glyph(c){if(c>=246)return ram[c-246];if(!font[c]){g.clearRect(0,0,5,7);g.font='bold 9px monospace';g.fillText(String.fromCharCode(c),0,7,5);let a=g.getImageData(0,0,5,7).data;font[c]=Array.from({length:35},(_,i)=>+(a[4*i+3]>80)).join('')}return font[c]}
-function draw(cells){ctx.clearRect(0,0,1200,170);cells.forEach((c,i)=>{let s=glyph(c);for(let j=0;j<35;j++){ctx.fillStyle=s[j]=='1'?'#89ffdf':'#112929';ctx.fillRect(i%20*60+j%5*10+6,Math.floor(i/20)*90+Math.floor(j/5)*10+6,8,8)}})}
+function draw(cells){ctx.clearRect(0,0,cols*60,rows*90);cells.forEach((c,i)=>{let s=glyph(c);for(let j=0;j<35;j++){ctx.fillStyle=s[j]=='1'?'#89ffdf':'#112929';ctx.fillRect(i%cols*60+j%5*10+6,Math.floor(i/cols)*90+Math.floor(j/5)*10+6,8,8)}})}
+// The ESP build marks only its own embedded copy. Never send a pairing
+// token to a host supplied in a query string or in the display settings.
+const onBridge=false;
+const iee={id:'iee',name:'IEE 036X2 · native',layouts:['20x2'],baud:19200,bauds:[1200,9600,19200],formats:['8N1'],
+ note:'European font, native mode. Match the suffix and baud jumpers. Start with Dot test at 10 fps. Resync reloads the ten glyph slots.',
+ source:'https://www.vfdworld.com/techdocs/IEE_03602-122_2x20_VFD.pdf#page=30'};
+const families=[iee,...vfdProfiles];
+let driver=iee,cols=20,rows=2,baud=19200,framing='8N1',reversed=false,priorText=null;
+const isIEE=()=>driver===iee;
+function wireRate(){return baud/(1 + Number(framing[0]) + (framing[1]==='N'?0:1) + Number(framing[2]))}
+function populate(id,values,value,labels=values){
+ const select=$(id);select.replaceChildren();
+ values.forEach((v,i)=>select.append(new Option(labels[i],String(v))));
+ select.value=String(values.includes(value)?value:values[0]);
+}
+const hardware=['family','profile','geometry','baud','framing','rowOrder','route','pair'];
+function displayPrefs(){
+ return {family:driver.id,geometry:cols+'x'+rows,baud,framing,profile:$('profile').value,rowOrder:reversed?'reverse':'normal'}
+}
+function applyDisplay(){
+ driver=families.find(d=>d.id===$('family').value)||iee;
+ [cols,rows]=$('geometry').value.split('x').map(Number);
+ baud=Number($('baud').value);framing=$('framing').value;
+ reversed=$('rowOrder').value==='reverse';
+ $('hardwareForm').className=isIEE()?'config':'config rom';
+ $('suffix').hidden=!isIEE();$('cursor').disabled=!isIEE();
+ $('capabilities').textContent=driver.note+(isIEE()?'':' Text mode uses built-in characters. Pixel effects are approximated. Brightness and cursor controls are IEE only.');
+ $('manual').hidden=!driver.source;if(driver.source)$('manual').href=driver.source;
+ $('badge').textContent=(onBridge?'Wi-Fi · ':'')+(isIEE()?'IEE':driver.name.split(' ')[0])+' '+cols+' × '+rows+'  /  '+baud.toLocaleString('en-US')+' '+framing;
+ $('glass').width=cols*60;$('glass').height=rows*90-10;
+ $('boardText').rows=rows;
+ $('boardSize').textContent=cols+' characters per row × '+rows+' · excess text is clipped';
+ try{localStorage.setItem('phosphorOutput',JSON.stringify(displayPrefs()))}catch{}
+ wireEnd=frameDue=0;frames=bytes=0;start=performance.now();crawl=null;reset();redraw=true
+}
+function configureDisplay(s={}){
+ const model=families.find(d=>d.id===$('family').value)||iee;
+ const formats=model.formats||['8N1'];
+ populate('geometry',model.layouts,s.geometry,model.layouts.map(x=>x.replace('x',' × ')));
+ populate('baud',model.bauds,model.bauds.includes(s.baud)?s.baud:model.baud);
+ populate('framing',formats,s.framing);
+ applyDisplay()
+}
+function routeChange(){
+ const openRemote=!onBridge&&$('route').value==='bridge';
+ $('remoteHelp').hidden=!openRemote;$('link').hidden=$('sync').hidden=openRemote;
+ $('pairLabel').hidden=!onBridge;$('routeLabel').hidden=onBridge;
+ $('status').textContent=onBridge?'ESP32 · private LAN only · enter the token from USB setup.':openRemote?'Wi-Fi setup · first flash your ESP32 over USB.':'Preview only · select the display’s serial port in desktop Chrome or Edge.'
+}
+function initOutput(){
+ $('badge').onclick=()=>{$('displaySetup').open=true};
+ if(!navigator.mediaDevices){
+  $('mic').disabled=$('tab').disabled=true;
+  $('audioState').textContent='Demo audio only. Live browser capture needs a secure context.'
+ }
+ if(!navigator.geolocation)$('locate').disabled=true;
+ let s={};
+ try{s=JSON.parse(localStorage.getItem('phosphorOutput'))||{}}catch{}
+ if(onBridge){
+  const fragment=new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null,'',location.pathname);
+  const token=fragment.get('token');
+  if(/^[a-f0-9]{32}$/i.test(token||''))$('pair').value=token;
+  try{s=JSON.parse(fragment.get('display'))||s}catch{}
+ }
+ populate('family',families.map(d=>d.id),s.family,families.map(d=>d.name));
+ $('profile').value=['A','B'].includes(s.profile)?s.profile:'';
+ $('rowOrder').value=s.rowOrder==='reverse'?'reverse':'normal';
+ $('route').value=onBridge?'bridge':'usb';
+ configureDisplay(s);routeChange();
+ $('family').onchange=()=>configureDisplay();
+ for(const id of ['geometry','baud','profile','framing','rowOrder'])$(id).onchange=applyDisplay;
+ $('route').onchange=routeChange;
+ $('openDevice').onclick=()=>{
+  const host=$('deviceIP').value.trim().replace(/^http:\/\//i,'').replace(/\/$/,'');
+  const ip=host.split('.').map(Number);
+  const local=/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)&&ip.every((v,i)=>v<=255&&String(v)===host.split('.')[i])&&
+   (ip[0]===10||(ip[0]===172&&ip[1]>=16&&ip[1]<=31)||(ip[0]===192&&ip[1]===168));
+  if(!local){$('status').textContent='Enter the private IPv4 address from USB setup.';return}
+  const params=new URLSearchParams({display:JSON.stringify(displayPrefs())});
+  window.open('http://'+host+'/#'+params,'_blank','noopener,noreferrer')
+ };
+ $('testBoard').onclick=()=>{choose(57);$('auto').checked=false;redraw=true;$('boardText').focus()};
+ $('boardText').oninput=()=>{redraw=true};
+}
+function lineCodes(s,width,center=false){
+ const text=String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^ -~]/g,'?').slice(0,width);
+ return Array.from(text.padStart(center?floor((width+text.length)/2):text.length).padEnd(width),ch=>ch.charCodeAt(0))
+}
+function boardCells(){
+ const lines=$('boardText').value.split(/\r?\n/);
+ return Array.from({length:rows},(_,i)=>lineCodes(lines[i]||'',cols)).flat()
+}
+function rowOrder(cells){
+ if(!reversed)return cells;
+ return Array.from({length:rows},(_,i)=>cells.slice((rows-i-1)*cols,(rows-i)*cols)).flat()
+}
+// Text drivers never see IEE CGRAM, cursor or brightness commands.
+function renderText(m,virtual){
+ const output=Array(cols*rows).fill(32);
+ function put(row,s,center=true){
+  output.splice(row*cols,cols,...lineCodes(s,cols,center))
+ }
+ const time=new Date().toTimeString().slice(0,8);
+ if(m===4){
+  for(let r=0;r<rows;r++)put(r,('R'+(r+1)+' '+('1234567890'.repeat(4))).slice(0,cols-1)+(r+1));
+ }else if(m===5||m===56){
+  put(floor((rows-1)/2),time)
+ }else if([2,9,10].includes(m)&&crawl){
+  const title=crawl.title||'ON AIR',tag=m===9?crawl.badge:m===10?(crawl.index+1)+'/'+crawl.total:time;
+  if(rows>1)put(0,title.slice(0,cols-tag.length-1).padEnd(cols-tag.length)+tag);
+  const str=' '.repeat(cols)+crawl.text+' '.repeat(cols);
+  const pos=floor(crawl.pos*(cols+crawl.text.length)/(crawl.strip.length+99));
+  put(rows-1,str.slice(pos,pos+cols),false)
+ }else if(virtual.every(c=>c>=32&&c<127)){
+  // Preserve real text instead of rasterizing it.
+  for(let r=0;r<2;r++){
+   const s=String.fromCharCode(...virtual.slice(20*r,20*r+20));
+   if(!s.trim())continue;
+   const offset=max(0,floor((20-cols)/2));
+   put(r*(rows-1),s.trim().length<=cols&&cols<20?s.trim():s.slice(offset,offset+cols))
+  }
+ }else{
+  // Reduce the virtual canvas to a small shape alphabet for ROM-only panels.
+  const tiles=virtual.map(glyph);
+  for(let i=0;i<output.length;i++){
+   const col=i%cols,row=floor(i/cols),x0=floor(col*100/cols),x1=floor((col+1)*100/cols),
+    y0=floor(row*14/rows),y1=floor((row+1)*14/rows);
+   const c=virtual[floor(y0/7)*20+floor(x0/5)];
+   if(rows===2&&cols===20&&c>=32&&c<127){output[i]=c;continue}
+   let n=0,sx=0,sy=0,xy=0;
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    if(tiles[floor(y/7)*20+floor(x/5)][y%7*5+x%5]!=='1')continue;
+    n++;const dx=(2*(x-x0)+1)/(x1-x0)-1,dy=(2*(y-y0)+1)/(y1-y0)-1;
+    sx+=dx;sy+=dy;xy+=dx*dy
+   }
+   const density=n/((x1-x0)*(y1-y0));
+   output[i]=(n===0?' ':density>.68?'#':density>.45?'O':sy/n>.54?'_':sy/n<-.54?"'":
+    abs(sx/n)>.54?'|':xy/n>.12?'\\':xy/n<-.12?'/':density>.24?'+':density>.12?'-':'.').charCodeAt(0)
+  }
+ }
+ return output
+}
+function outputFrame(m,time){
+ let frame,result;
+ if(m===57){
+  const cells=boardCells();
+  if(!isIEE())return textPacket(cells);
+  frame={pixels:new Uint8Array(1400),cells}
+ }else frame=scene(m,time);
+ if(isIEE()&&reversed){
+  frame.cells=rowOrder(frame.cells);
+  frame.pixels=Uint8Array.from([...frame.pixels.subarray(700),...frame.pixels.subarray(0,700)]);
+  frame.reverseTicker=frame.tickerRow
+ }
+ result=compile(frame);
+ if(!isIEE())return textPacket(renderText(m,result.cells));
+ return {...result,reduced:frame.reduced??max(0,result.n-10)}
+}
+function textPacket(logical){
+ const cells=rowOrder(logical),out=vfdEncode(driver.id,cols,rows,cells,priorText);
+ priorText=cells;return {cells,out,n:0,reduced:0}
+}
+
 let cursorPending=true;
 $('cursor').onchange=()=>{cursorPending=true};
-function reset(){sentLevel=0;ram=[];prev=[];age.fill(0);cursorPending=true}
+function reset(){priorText=null;sentLevel=0;ram=[];prev=[];age.fill(0);cursorPending=true}
 async function transmit(out){
  const level=brightness();
  if(!writer)return;
- if(sentLevel!==level){out.unshift(0x19,0x30,255,8-level);sentLevel=level;bytes+=4}
- if(cursorPending){out.unshift($('cursor').checked?0x0f:0x0e);cursorPending=false;bytes++}
- if(out.length)try{await writer.write(Uint8Array.from(out))}catch(e){await closePort();$('status').textContent=e.message}
+ if(isIEE()&&sentLevel!==level){out.unshift(0x19,0x30,255,8-level);sentLevel=level;bytes+=4}
+ if(isIEE()&&cursorPending){out.unshift($('cursor').checked?0x0f:0x0e);cursorPending=false;bytes++}
+ const target=writer;if(out.length)try{await target.write(Uint8Array.from(out))}catch(e){if(writer===target)await closePort(e.message)}
 }
 $('sync').onclick=reset;$('pause').onclick=()=>{$('pause').textContent=(paused=!paused)?'Resume':'Pause'};
-async function closePort(){let w=writer,p=port;writer=port=null;try{w?.releaseLock();await p?.close()}catch{}$('profile').disabled=false;$('link').textContent='Connect';$('status').textContent='Preview only';reset()}
-$('link').onclick=async()=>{let b=$('link');b.disabled=true;try{if(port)return await closePort();if(!$('profile').value)throw Error('Select the matching model first.');if(!navigator.serial)throw Error('Web Serial unavailable. Try desktop Chrome or Edge.');port=await navigator.serial.requestPort();await port.open({baudRate:19200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});writer=port.writable.getWriter();$('profile').disabled=true;b.textContent='Disconnect';$('status').textContent='Serial output enabled • 19200 8N1';reset()}catch(e){await closePort();$('status').textContent=e.message}finally{b.disabled=false}};
+// VFD/IP v1 • one acknowledged binary message in flight. Losing a reply
+// invalidates the glyph shadow, so a new session always sends a full frame.
+function bridgePort(url,token,rate,format,closed){
+ if(!/^[0-9a-f]{32}$/i.test(token))throw Error('Enter the 32-character device token from USB setup.');
+ const ws=new WebSocket(url);
+ let pending,dead=false,ready=false;
+ function stop(error,notify=true){
+  if(dead)return;
+  dead=true;
+  if(pending){clearTimeout(pending.timer);pending.reject(error);pending=null}
+  ws.close();
+  if(ready&&notify)closed(error)
+ }
+ function exchange(data,expected,timeout){
+  if(dead||pending)return Promise.reject(Error('Bridge unavailable or busy.'));
+  return new Promise((resolve,reject)=>{
+   pending={resolve,reject,expected,timer:setTimeout(()=>stop(Error('Bridge response timed out. Reconnect to resync.')),timeout)};
+   const send=()=>{try{ws.send(data)}catch(e){stop(e)}};
+   if(ws.readyState===1)send();else ws.onopen=send
+  })
+ }
+ ws.onclose=ws.onerror=()=>stop(Error('ESP32 connection closed. Check Wi-Fi and the device token.'));
+ ws.onmessage=e=>{
+  try{
+   const msg=JSON.parse(e.data);
+   if(msg.error)throw Error(String(msg.error));
+   if(!pending||!pending.expected(msg))throw Error('Unexpected VFD/IP reply.');
+   clearTimeout(pending.timer);pending.resolve();pending=null
+  }catch(error){stop(error)}
+ };
+ return {
+  async open(){
+   await exchange(JSON.stringify({v:1,baud:rate,format,token}),m=>m.v===1&&m.ok===true&&m.baud===rate&&m.format===format,8000);
+   if(dead)throw Error('Bridge closed during pairing.');
+   ready=true
+  },
+  writable:{getWriter(){return {async write(data){
+   for(let offset=0;offset<data.length;offset+=512){
+    const chunk=data.subarray(offset,offset+512);
+    await exchange(chunk,m=>m.ack===chunk.length,4000+Math.ceil(12000*chunk.length/rate))
+   }
+  },releaseLock(){}}}},
+  close(){stop(Error('Disconnected.'),false)}
+ }
+}
+function lockOutput(locked){
+ for(const id of hardware)$(id).disabled=locked
+}
+async function closePort(reason='Preview only'){
+ const w=writer,p=port;writer=port=null;
+ try{w?.releaseLock()}catch{}
+ try{await p?.close()}catch{}
+ if(!port){lockOutput(false);$('link').textContent='Connect';$('status').textContent=reason;reset()}
+}
+$('link').onclick=async()=>{
+ const b=$('link');b.disabled=true;
+ try{
+  if(port)return await closePort();
+  if(isIEE()&&!$('profile').value)throw Error('Select the matching IEE suffix first.');
+  lockOutput(true);
+  $('status').textContent=onBridge?'Pairing with ESP32…':'Choose your VFD serial port…';
+  if(onBridge){
+   const p=bridgePort('ws://'+location.hostname+':81/',$('pair').value.trim().toLowerCase(),baud,framing,e=>{if(port===p)closePort(e.message)});
+   port=p;await p.open()
+  }else{
+   if(!navigator.serial)throw Error('Web Serial unavailable. Use desktop Chrome or Edge.');
+   port=await navigator.serial.requestPort();
+   await port.open({baudRate:baud,dataBits:+framing[0],stopBits:+framing[2],parity:({N:'none',E:'even',O:'odd'})[framing[1]],flowControl:'none'});
+   const p=port;
+   p.addEventListener?.('disconnect',()=>{if(port===p)closePort('Serial device disconnected.')},{once:true})
+  }
+  writer=port.writable.getWriter();b.textContent='Disconnect';
+  $('status').textContent=(onBridge?'VFD/IP · '+location.hostname:'Serial')+' · '+driver.name+' · '+baud+' '+framing+' · keep this tab visible.';
+  wireEnd=0;reset()
+ }catch(e){await closePort(e.message)}finally{b.disabled=false}
+};
+window.addEventListener('pagehide',()=>{if(port)closePort()});
 let wireEnd=0,frameDue=0;
+if(typeof location!=='undefined')initOutput();
 async function tick(){
  let now=performance.now(),dt=now-last;last=now;
- if(!paused||!prev.length||redraw){redraw=false;if(!paused){const elapsed=Math.min(dt,150)/1000;t+=elapsed;motion+=elapsed*option(tuneId,'tempo')/100;rotate();}const frame=scene(transition?.clip??mode,motion);let {out,cells,n}=compile(frame);draw(cells);frames++;bytes+=out.length;
- if(now-start>=1000){$('audioBadge').textContent=fft?'LIVE AUDIO':'DEMO AUDIO';$('stats').textContent=Math.round(frames*1000/(now-start))+' FPS   ·   '+Math.round(bytes*1000/(now-start))+' / 1920 B/s   ·   '+Math.min(n,10)+' / 10 glyphs   ·   '+(frame.reduced??Math.max(0,n-10))+' approximated'+([2,9,10].includes(mode)?'   ·   '+cells.slice(20).filter(v=>v>32&&v<246).length+' built-in':'');frames=bytes=0;start=now}
- await transmit(out)
- const interval=1000/+$('rate').value;
- // Carry fractional timing forward. Limit queued work to one frame.
- wireEnd=Math.max(now,wireEnd)+out.length*1000/1920;
- frameDue=Math.max(frameDue+interval,now+interval-3);
- deadline=Math.max(frameDue,wireEnd-interval)
- }else {await transmit([]);deadline=now+50;}
+ if(!paused||!(isIEE()?prev.length:priorText)||redraw){
+  redraw=false;
+  if(!paused){const elapsed=Math.min(dt,150)/1000;t+=elapsed;motion+=elapsed*option(tuneId,'tempo')/100;rotate()}
+  const active=transition?.clip??mode,{out,cells,n,reduced}=outputFrame(active,motion);
+  draw(cells);frames++;bytes+=out.length;
+  if(now-start>=1000){
+   $('audioBadge').textContent=fft?'LIVE AUDIO':'DEMO AUDIO';
+   $('stats').textContent=round(frames*1000/(now-start))+' FPS   ·   '+round(bytes*1000/(now-start))+' / '+floor(wireRate())+' B/s   ·   '+
+    (isIEE()?min(n,10)+' / 10 glyphs   ·   '+reduced+' approximated'+([2,9,10].includes(mode)?'   ·   '+cells.slice(reversed?0:20,reversed?20:40).filter(v=>v>32&&v<246).length+' built-in':''):'ROM text · '+cols+' × '+rows);
+   frames=bytes=0;start=now
+  }
+  await transmit(out);
+  const interval=1000/+$('rate').value;
+  wireEnd=Math.max(now,wireEnd)+out.length*1000/wireRate();
+  frameDue=Math.max(frameDue+interval,now+interval-3);
+  deadline=Math.max(frameDue,wireEnd-interval)
+ }else{await transmit([]);deadline=now+50}
  setTimeout(tick,Math.ceil(deadline-performance.now()))
 }tick()
 </script>

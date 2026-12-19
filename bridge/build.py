@@ -1,0 +1,144 @@
+"""Build, read back and hash two offset-zero Phosphor firmware images.
+
+Use Python 3.10+ with bridge/requirements.txt installed. This script never flashes.
+"""
+import argparse
+import gzip
+import hashlib
+import io
+from pathlib import Path
+import struct
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from urllib.request import urlopen
+
+import littlefs
+
+ROOT = Path(__file__).resolve().parent
+SIZE = 4 * 1024 * 1024
+VFS = 0x200000
+TABLE = 0x8000
+APP = 0x10000
+BOARDS = {
+    "C3": (5, "349c9eee019eb6b026ca5b7c6069393a9b2a67098cc29fdbac5c82a286c8afa2"),
+    "S3": (9, "d6c48687f684cc7c002a0a4acd258f881c4b391f3ef121726a3b7cd285dcdbbc"),
+}
+# Match the MicroPython v1.26.1 ESP32 Partition and VfsLfs2 defaults.
+LFS = dict(block_size=4096, block_count=(SIZE - VFS) // 4096, read_size=32,
+           prog_size=32, lookahead_size=32, cache_size=128, disk_version=0x00020001)
+
+
+def runtime(target, cache):
+    chip, digest = BOARDS[target]
+    board = "ESP32_GENERIC_" + target
+    url = f"https://micropython.org/resources/firmware/{board}-20250911-v1.26.1.bin"
+    path = cache / (board + ".bin")
+    if path.is_file():
+        raw = path.read_bytes()
+    else:
+        print("Fetching", url)
+        with urlopen(url, timeout=120) as response:
+            raw = response.read(VFS + 1)
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError(f"{board} runtime SHA-256 mismatch. Check {path} and {url}")
+    if not APP + 24 < len(raw) <= VFS:
+        raise ValueError("Unexpected size for " + board)
+    for offset in (0, APP):
+        if raw[offset] != 0xE9 or struct.unpack_from("<H", raw, offset + 12)[0] != chip:
+            raise ValueError(f"Wrong {board} image header at {offset:#x}")
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+    return raw
+
+
+def partition_table(raw):
+    # Factory image ends at 2 MiB. Without a fixed vfs entry MicroPython would
+    # extend the device to the physical flash size, breaking the LittleFS block
+    # count on boards with more than 4 MiB. Retain all three stock partitions.
+    table = raw[TABLE:TABLE + 96]
+    if (struct.unpack_from("<HBBII", table, 64) != (0x50AA, 0, 0, APP, VFS - APP)
+            or raw[TABLE + 96:TABLE + 98] != b"\xeb\xeb"):
+        raise ValueError("Unexpected partition layout")
+    table += struct.pack("<HBBII16sI", 0x50AA, 1, 0x83, VFS, SIZE - VFS, b"vfs", 0)
+    # ESP-IDF's partition table checksum record.
+    return table + b"\xeb\xeb" + b"\xff" * 14 + hashlib.md5(table, usedforsecurity=False).digest()
+
+
+def payload():
+    html = (ROOT.parent / "Phosphor.html").read_bytes()
+    marker = b"const onBridge=false;"
+    if html.count(marker) != 1:
+        raise ValueError("Expected exactly one onBridge switch in Phosphor.html")
+    html = html.replace(marker, b"const onBridge=true;")
+    compressed = io.BytesIO()
+    with gzip.GzipFile(fileobj=compressed, mode="wb", mtime=0, compresslevel=9) as out:
+        out.write(html)
+    with TemporaryDirectory() as tmp:
+        # Also check main.py against the target parser. The boot entry stays plain text.
+        for module in ("main", "phosphor"):
+            subprocess.run([sys.executable, "-m", "mpy_cross", "-o", str(Path(tmp) / (module + ".mpy")),
+                            module + ".py"], cwd=ROOT, check=True)
+        code = (Path(tmp) / "phosphor.mpy").read_bytes()
+    if code[:2] != b"M\x06":
+        raise ValueError("Expected portable MicroPython v6 bytecode")
+    return {"main.py": (ROOT / "main.py").read_bytes(), "phosphor.mpy": code,
+            "index.html.gz": compressed.getvalue()}
+
+
+def filesystem(files):
+    fs = littlefs.LittleFS(mount=False, **LFS)
+    fs.format()
+    fs.mount()
+    for name, data in files.items():
+        with fs.open(name, "wb") as out:
+            out.write(data)
+    fs.unmount()
+    return bytes(fs.context.buffer)
+
+
+def verify(image, raw, files):
+    table = partition_table(raw)
+    end = TABLE + len(table)
+    if (len(image) != SIZE or image[:TABLE] != raw[:TABLE] or image[TABLE:end] != table
+            or image[end:VFS] != raw[end:].ljust(VFS - end, b"\xff")):
+        raise ValueError("Bootloader, partition table or runtime mismatch")
+    # Do not let LittleFS reformat on mount failure.
+    fs = littlefs.LittleFS(context=littlefs.UserContext(buffer=bytearray(image[VFS:])),
+                           mount=False, **LFS)
+    fs.mount()
+    for name, data in files.items():
+        with fs.open(name, "rb") as f:
+            if f.read() != data:
+                raise ValueError("Readback failed for " + name)
+    fs.unmount()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "phosphor" / "v1.26.1")
+    parser.add_argument("--output", type=Path, default=ROOT.parent / "firmware")
+    args = parser.parse_args()
+    files = payload()
+    vfs = filesystem(files)
+    args.output.mkdir(parents=True, exist_ok=True)
+    checksums = []
+    for target in BOARDS:
+        raw = runtime(target, args.cache)
+        image = bytearray(raw.ljust(VFS, b"\xff"))
+        table = partition_table(raw)
+        image[TABLE:TABLE + len(table)] = table
+        image += vfs
+        dest = args.output / ("esp32" + target.lower() + ".bin")
+        dest.write_bytes(image)
+        readback = dest.read_bytes()
+        verify(readback, raw, files)
+        checksums.append(hashlib.sha256(readback).hexdigest() + "  " + dest.name + "\n")
+        print("Verified", dest, len(readback), "bytes")
+    (args.output / "SHA256SUMS").write_bytes("".join(checksums).encode("ascii"))
+    print("".join(checksums), end="")
+
+
+if __name__ == "__main__":
+    main()

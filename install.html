@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Phosphor • ESP32 bridge</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#0b1114;color:#e7edea;font:16px/1.5 system-ui,sans-serif;--a:#89eed7;--muted:#aec2c5;--line:#374b50}
+body{margin:0;background:radial-gradient(ellipse at top,#192f33,transparent 70%);min-height:100vh}
+main{width:min(92%,740px);margin:auto;padding:clamp(20px,5vh,64px) 0 60px}
+header,nav,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}
+small,output,code,.badge{font:13px/1.5 monospace;letter-spacing:.3px;color:var(--a)}
+h1{margin:6px 0;font-size:clamp(28px,5vw,36px);line-height:1.2;letter-spacing:-1.5px}
+h2{font-size:20px;letter-spacing:-.4px;margin:0 0 10px}p{margin:10px 0 16px;color:var(--muted);font-size:15px}
+strong{color:#e7edea}a{color:var(--a);text-underline-offset:3px}
+nav{border-bottom:1px solid var(--line);margin:18px 0 16px;gap:4px}
+nav a{padding:10px 14px;text-decoration:none;color:var(--muted);font-size:14px;border-bottom:2px solid transparent}
+nav a[aria-current]{color:var(--a);border-color:currentColor}
+.panel{background:#172226;border:1px solid var(--line);padding:clamp(16px,3vw,24px);border-radius:16px;margin:16px 0}
+.badge{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:40px}
+.actions{margin:12px 0 0}
+output{display:block;margin-top:12px;overflow-wrap:anywhere}
+.warn{color:#f2cd88}
+input,button,select,.button{font:inherit;max-width:100%;color:inherit;background:#202c30;border:1px solid #475f65;border-radius:8px;padding:9px 13px}
+button,.button{cursor:pointer;font-weight:600;text-decoration:none;font-size:14px}
+.primary{background:var(--a);border-color:var(--a);color:#0f2424}
+button:disabled{opacity:.45;cursor:wait}
+button:enabled:hover,.button:hover{filter:brightness(1.14)}
+:focus-visible{outline:2px solid #f2cd88;outline-offset:3px}
+details{border-top:1px solid var(--line);padding:15px 0 0;margin:15px 0}
+summary{cursor:pointer;font-weight:500}
+label{display:block;color:var(--muted);font-size:14px}
+input,select{display:block;margin-top:6px;width:100%;color:white;font-size:16px;min-width:0}
+input[type=file]{font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr 120px;gap:12px}
+#token{font-family:monospace}
+[hidden]{display:none!important}
+@media(max-width:620px){.grid{grid-template-columns:1fr}nav a{padding:9px 8px}}
+</style>
+<main>
+<header><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><a href="./Phosphor.html">← Phosphor</a></header>
+<h1>ESP32 display bridge</h1>
+<p>Connect your serial VFD to a local Wi-Fi network using an ESP32-C3 or ESP32-S3.</p>
+<nav aria-label="Bridge setup">
+<a id="step1" href="./install.html">1 &nbsp; Install firmware</a>
+<a id="step2" href="./install.html?setup">2 &nbsp; Configure Wi-Fi</a>
+</nav>
+<noscript>Enable JavaScript to use the browser installer.</noscript>
+<p id="unsupported" class="warn" hidden>Open <a href="https://macsboost.github.io/phosphor/install.html">the HTTPS installer</a> in desktop Chrome or Edge. Both steps need Web Serial.</p>
+<section id="flash" class="panel" hidden>
+<h2>Program the ESP32</h2>
+<p>Use an ESP32-C3 revision 0.3 or later, or an ESP32-S3 with standard non-octal flash. Both need at least 4 MB of flash. Connect the board with a USB data cable, close other serial apps and select the <strong>ESP32 USB port</strong>. ESP Web Tools matches the chip to its image.</p>
+<p class="warn">Installing replaces the first 4 MB of flash, including existing firmware and settings. Back up anything you need first.</p>
+<div class="actions">
+<esp-web-install-button id="installer"><button slot="activate" id="program" class="primary" disabled>Connect ESP32</button></esp-web-install-button>
+<a href="./install.html?setup" class="button">Configure Wi-Fi →</a>
+</div>
+<output id="available" role="status"></output>
+<p>Choose <strong>Install Phosphor VFD Bridge</strong> in the dialog. When it finishes, close the dialog, reset the board and continue to Configure Wi-Fi. If the bridge is already installed, skip directly to that step.</p>
+<details>
+<summary>Use a local firmware build</summary>
+<p>Choose a trusted, merged Phosphor image for this chip with a bootloader at offset 0 and application at 0x10000. A local file overrides the published images for this visit.</p>
+<label>Merged firmware <input id="local" type="file" accept=".bin" disabled></label>
+</details>
+</section>
+<section id="setup" class="panel" hidden>
+<h2>Pair over USB</h2>
+<p>Connect the programmed board to read its network address and pairing token. Close the installer dialog or serial monitor first. After reset, the USB port may reappear as MicroPython.</p>
+<div class="actions">
+<button id="connect" class="primary" disabled>Connect ESP32</button>
+<button id="refresh" hidden>Refresh status</button>
+<button id="disconnect" hidden>Disconnect USB</button>
+<span id="chip" class="badge" hidden></span>
+</div>
+<output id="state" role="status"></output>
+<form id="wifi" hidden autocomplete="off">
+<p>Use a trusted 2.4 GHz Wi-Fi network. This page sends the settings directly to the board over USB. Enter the password again when changing the TX pin. GPIO 4 and 5 serve as a pair. Leave GPIO 5 free when transmitting on GPIO 4, or leave GPIO 4 free for any other TX pin.</p>
+<div class="grid">
+<label>Network name<input id="ssid" required maxlength="32" spellcheck="false" autocapitalize="off"></label>
+<label>Password<input id="password" type="password" maxlength="63" required autocomplete="new-password"></label>
+<label>VFD output<select id="tx"></select></label>
+</div>
+<div class="actions"><button id="save">Save to ESP32</button></div>
+</form>
+<section id="paired" hidden>
+<p>Keep the bridge powered. Open its controller on the same network and choose the VFD profile, layout and serial baud rate. The link passes your pairing token to the device page. Keep it private.</p>
+<div class="actions"><a id="open" target="_blank" rel="noopener noreferrer" class="button primary">Open controller ↗</a><code id="address"></code></div>
+</section>
+<details id="manual" hidden>
+<summary>Manual pairing token</summary>
+<p>Reconnect here over USB to retrieve the current token at any time. You can pair a second controller without reprogramming the board.</p>
+<label>Private token<input id="token" readonly type="password" autocomplete="off"></label>
+<div class="actions"><button id="copy">Copy token</button><button id="reveal">Show token</button></div>
+</details>
+<details id="factory" hidden>
+<summary>Reset bridge settings</summary>
+<p>Resetting settings disconnects Wi-Fi, replaces the pairing token and reboots the bridge. It keeps the firmware. Disconnect any active display session before continuing.</p>
+<button id="reset" class="warn">Reset bridge settings…</button>
+</details>
+</section>
+<details>
+<summary>Wire the display</summary>
+<p>Turn off power before wiring. Use the display’s specified supply. Connect the configured TX pin (GPIO 4 by default) to the VFD receive input through the correct interface. Connect signal grounds. The bridge transmits only.</p>
+<p>For RS-232 use a 3.3 V <a href="https://www.ti.com/product/MAX3232">MAX3232</a> transmitter between ESP TX and VFD RX. For logic-level UART verify that the display accepts 3.3 V signals or use a suitable level shifter. Never wire RS-232 or 5 V directly to <a href="https://docs.espressif.com/projects/esptool/en/latest/esp32c3/esptool/serial-connection.html">ESP GPIO</a>.</p>
+</details>
+<details>
+<summary>Connection help</summary>
+<p>If installation cannot detect the chip, hold BOOT, tap RESET and release BOOT. Retry the USB connection. After flashing, tap RESET without holding BOOT and reselect the port if it changed.</p>
+<p>Keep the bridge on a trusted LAN. Its controller uses unencrypted HTTP and WebSocket connections. Do not forward the ports to the internet. If the board changes IP addresses, reconnect over USB for its current address.</p>
+<p><a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a> · <a href="https://github.com/macsboost/phosphor/tree/main/bridge">Bridge source</a></p>
+</details>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const setup=new URLSearchParams(location.search).has('setup');
+$(setup?'step2':'step1').setAttribute('aria-current','step');
+$(setup?'setup':'flash').hidden=false;
+function note(message,warn=false){
+ const el=$(setup?'state':'available');
+ el.textContent=message;
+ el.classList.toggle('warn',warn);
+}
+if(!isSecureContext||!navigator.serial||location.protocol==='file:')$('unsupported').hidden=false;
+else if(setup) bindUSB();
+else loadInstaller();
+
+// Keep the external flasher in a different document from USB provisioning.
+async function loadInstaller(){
+ note('Checking published firmware…');
+ const host=$('installer'),program=$('program');
+ const images=new Map();
+ let links=[];
+ function blobURL(data){
+  const link=URL.createObjectURL(data);
+  links.push(link);return link
+ }
+ const ids={5:'ESP32-C3',9:'ESP32-S3'};
+ const manifestURL=new URL('./bridge-manifest.json',location.href);
+ function image(file){
+  const data=new Uint8Array(file);
+  const chip=ids[data[12]];
+  if(!chip||data.length!==4194304||
+   ![0xaa,0x50,1,0x83,0,0,0x20,0,0,0,0x20,0].every((b,i)=>data[0x8060+i]===b)||
+   ![0,0x10000].every(i=>data[i]===0xe9&&data[i+12]===data[12]&&data[i+13]===0))
+   throw Error('Choose a valid C3 or S3 merged image with both bootloader and application.');
+  return chip;
+ }
+ function activate(manifest){
+  links.forEach(url=>URL.revokeObjectURL(url));links=[];
+  const builds=[...images].map(([chipFamily,blob])=>({chipFamily,parts:[{path:blobURL(blob),offset:0}]}));
+  host.manifest=blobURL(new Blob([JSON.stringify({...manifest,builds})],{type:'application/json'}));
+  program.disabled=false;
+  note(manifest.name+' '+manifest.version+' · '+[...images.keys()].join(' / '));
+ }
+ try{
+  const script=document.createElement('script');
+  script.type='module';
+  script.crossOrigin='anonymous';
+  script.src='https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js';
+  script.integrity='sha384-dJtpioB8K6UOxkehuzawNzjwLqw86zfDAmOtfyjUBzX2XqmuAL6lzGb3m/gxPB1u';
+  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;document.head.append(script)});
+ }catch{
+  note('Could not load ESP Web Tools. Check your internet connection and reload.',true);return
+ }
+ const local=$('local');
+ try{
+  const res=await fetch(manifestURL,{cache:'no-store'});
+  if(!res.ok)throw Error();
+  const manifest=await res.json();
+  const hashes=await fetch('./firmware/SHA256SUMS',{cache:'no-cache'});
+  if(!hashes.ok)throw Error();
+  const expected=new Map((await hashes.text()).trim().split(/\r?\n/).map(row=>row.split(/\s+/).reverse()));
+  await Promise.allSettled(manifest.builds.map(async build=>{
+   const part=build.parts[0],url=new URL(part.path,manifestURL);
+   if(build.parts.length!==1||part.offset!==0||url.origin!==location.origin)return;
+   const response=await fetch(url,{cache:'no-cache'});
+   if(!response.ok)return;
+   const bytes=await response.arrayBuffer();
+   if(image(bytes)!==build.chipFamily)return;
+   const hash=await crypto.subtle.digest('SHA-256',bytes);
+   const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+   if(expected.get(url.pathname.split('/').pop())===hex)images.set(build.chipFamily,new Blob([bytes]));
+  }));
+  if(images.size)activate(manifest);
+  else throw Error();
+ }catch{note('Could not verify any published firmware. Reload later or choose a local merged build.',true)}
+ local.disabled=false;
+ local.onchange=async()=>{
+  const file=local.files[0];
+  if(!file)return;
+  program.disabled=true;
+  try{
+   if(file.size!==4194304)throw Error('Select a 4 MB merged Phosphor image.');
+   const chip=image(await file.arrayBuffer());
+   images.clear();images.set(chip,file);
+   activate({name:'Phosphor VFD Bridge',version:'local',new_install_prompt_erase:true,new_install_improv_wait_time:0});
+  }catch(e){note(e.message,true)}
+ };
+}
+
+function bindUSB(){
+ const pins={
+  'ESP32-C3':[0,1,3,4,5,6,7,10],
+  'ESP32-S3':[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,38,39,40,41,42,47]
+ };
+ const encoder=new TextEncoder();
+ let session=null;
+ const active=()=>session&&session.ready;
+ function hideLink(){
+  $('open').removeAttribute('href');$('paired').hidden=true;
+ }
+ function clearSecrets(){
+  hideLink();
+  $('factory').hidden=true;$('factory').open=false;
+  $('manual').hidden=true;$('manual').open=false;
+  $('password').value=$('ssid').value=$('token').value='';
+  $('token').type='password';$('reveal').textContent='Show token';
+ }
+ async function close(s){
+  if(!s||s!==session)return;
+  session=null;clearTimeout(s.timer);clearSecrets();
+  for(const id of ['refresh','wifi','chip','disconnect'])$(id).hidden=true;
+  $('connect').hidden=false;
+  try{await s.reader?.cancel()}catch{}
+  try{s.reader?.releaseLock()}catch{}
+  try{await s.port.close()}catch{}
+  $('connect').disabled=false;
+ }
+ async function fail(s,message){
+  if(s!==session)return;
+  note(message,true);await close(s);
+ }
+ async function send(s,command){
+  if(s!==session)return;
+  if(s.sending)return;
+  s.sending=true;
+  try{
+   const writer=s.port.writable.getWriter();
+   try{await writer.write(encoder.encode(JSON.stringify(command)+'\n'))}
+   finally{writer.releaseLock()}
+  }catch{await fail(s,'USB write failed. Reconnect the ESP32 and try again.')}
+  finally{s.sending=false}
+ }
+ function busy(value){
+  for(const id of ['refresh','save','ssid','password','tx','reset'])$(id).disabled=value;
+ }
+ function wait(s,deadline){
+  clearTimeout(s.timer);
+  s.timer=setTimeout(()=>{
+   if(s!==session)return;
+   if(Date.now()>=deadline){
+    if(!s.ready||!s.answered){fail(s,'No bridge response. Check the port, tap RESET and reconnect.');return}
+    busy(false);s.provisioning=false;
+    note('Wi-Fi timed out. Check the password and 2.4 GHz coverage, then try again.',true);
+    return;
+   }
+   if(!s.sending)send(s,{cmd:'status'});
+   wait(s,deadline);
+  },s.ready?2000:1000);
+ }
+ function status(s,data){
+  if(s!==session||!data||typeof data!=='object')return;
+  if(s.resetting&&data.ok===true){
+   note('Bridge settings cleared. Wait for restart, then reconnect over USB.');close(s);return;
+  }
+  if(data.error&&s.ready){
+   clearTimeout(s.timer);busy(false);s.provisioning=false;s.resetting=false;
+   note('The bridge declined the command. Disconnect the active display session, check the Wi-Fi and TX pin, then try again.',true);return;
+  }
+  if(data.bridge!=='Phosphor'||data.v!==1||!Object.hasOwn(pins,data.chip)||
+   !pins[data.chip].includes(data.tx)||!/^[0-9a-f]{32}$/i.test(data.token)||
+   typeof data.ssid!=='string'||typeof data.ip!=='string')return;
+  if(!s.ready){
+   s.ready=true;$('chip').textContent=data.chip;
+   $('tx').replaceChildren(...pins[data.chip].map(pin=>new Option('GPIO '+pin,pin)));
+   $('tx').value=data.tx;$('ssid').value=data.ssid;
+   $('token').value=data.token;
+   for(const id of ['refresh','chip','wifi','manual','factory'])$(id).hidden=false;
+   busy(false);
+  }else if(data.token!==$('token').value||data.chip!==$('chip').textContent){
+   fail(s,'Bridge identity changed. Reconnect to read the new token.');return;
+  }
+  s.answered=true;
+  if(data.ip&&data.ip!=='0.0.0.0'){
+   clearTimeout(s.timer);busy(false);s.provisioning=false;
+   const ip=data.ip,octets=ip.split('.').map(Number);
+   const privateIP=/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)&&octets.join('.')===ip&&octets.every(x=>x<=255)&&
+    (octets[0]===10||(octets[0]===192&&octets[1]===168)||(octets[0]===172&&octets[1]>=16&&octets[1]<=31));
+   if(!privateIP){hideLink();note('No private LAN address detected. Check the bridge network.',true);return}
+   $('address').textContent=ip;
+   $('open').href='http://'+ip+'/#token='+data.token;
+   $('paired').hidden=false;
+   note('Online · '+data.ssid+' · GPIO '+data.tx);
+  }else{
+   hideLink();
+   if(!data.ssid&&!s.provisioning){
+    clearTimeout(s.timer);busy(false);note('Bridge detected. Enter the Wi-Fi settings.');
+   }else note('Waiting for the bridge to join Wi-Fi…');
+  }
+ }
+ async function read(s){
+  const decoder=new TextDecoder();
+  let pending='';
+  try{
+   while(s===session){
+    const {value,done}=await s.reader.read();
+    if(done)break;
+    const parts=(pending+decoder.decode(value,{stream:true})).split('\n');
+    pending=parts.pop().slice(-2048);
+    for(const line of parts){
+     let data;
+     try{data=JSON.parse(line)}catch{continue}
+     status(s,data);
+    }
+   }
+  }catch{}
+  if(s===session)await fail(s,'USB disconnected. Reconnect to update the settings.');
+ }
+ $('connect').disabled=false;
+ $('connect').onclick=async()=>{
+  $('connect').disabled=true;
+  try{
+   const port=await navigator.serial.requestPort();
+   const s=session={port};
+   await port.open({baudRate:115200,bufferSize:4096});
+   s.reader=port.readable.getReader();
+   $('connect').hidden=true;$('disconnect').hidden=false;
+   note('Waiting for a Phosphor bridge…');
+   read(s);wait(s,Date.now()+30000);await send(s,{cmd:'status'});
+  }catch(e){
+   await close(session);$('connect').disabled=false;
+   note(e.name==='NotFoundError'?'No USB port selected.':'Cannot open the USB port. Close other serial apps and try again.',true);
+  }
+ };
+ $('refresh').onclick=()=>{
+  if(!active())return;
+  session.answered=false;busy(true);note('Reading status…');
+  wait(session,Date.now()+30000);send(session,{cmd:'status'});
+ };
+ $('wifi').onsubmit=async e=>{
+  e.preventDefault();
+  if(!active()||session.sending||$('save').disabled)return;
+  const ssid=$('ssid').value,password=$('password').value,tx=+$('tx').value;
+  const length=encoder.encode(password).length;
+  if(!ssid||encoder.encode(ssid).length>32||length<8||length>63||(ssid+password).includes('\0')){
+   note('Use a network name of 1–32 bytes and a Wi-Fi password of 8–63 bytes.',true);return;
+  }
+  if(!pins[$('chip').textContent].includes(tx))return;
+  busy(true);hideLink();$('password').value='';
+  session.answered=false;session.provisioning=true;
+  note('Sending settings over USB…');wait(session,Date.now()+30000);
+  await send(session,{cmd:'setup',ssid,password,tx});
+ };
+ $('reset').onclick=async()=>{
+  if(!active()||session.sending||!confirm('Erase Wi-Fi settings and replace the pairing token on this ESP32? You will need to pair it again.'))return;
+  const s=session;
+  busy(true);clearTimeout(s.timer);s.resetting=true;hideLink();
+  note('Reset requested. Reconnect after the board restarts.');
+  s.timer=setTimeout(()=>close(s),3000);
+  await send(s,{cmd:'reset'});
+ };
+ $('disconnect').onclick=()=>{note('USB disconnected.');close(session)};
+ $('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('token').value);note('Token copied. Keep it private.')}
+  catch{note('Clipboard unavailable. Use Show token to copy it manually.',true)}
+ };
+ $('reveal').onclick=()=>{
+  const reveal=$('token').type==='password';
+  $('token').type=reveal?'text':'password';
+  $('reveal').textContent=reveal?'Hide token':'Show token';
+ };
+ window.addEventListener('pagehide',()=>close(session));
+}
+</script>
+</html>
