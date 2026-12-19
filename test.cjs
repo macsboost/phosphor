@@ -1,9 +1,9 @@
 const fs=require('fs'),assert=require('assert');
 const items={},window={addEventListener(){}},document={addEventListener(){},getElementById:id=>items[id]??={children:[],append(){},style:{},getContext(){},checked:false,value:'TEST'},createElement:()=>({append(){},getContext(){}})};
-function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,rom,romCode,romDots,tileAt,wideStrip,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
+function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {spectrumEdges,peaks,hold,mockAudio:bins=>{edges=spectrumEdges(48000,8192);data=bins;fft=bins?{getByteFrequencyData(){}}:null},compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,rom,romCode,romDots,tileAt,wideStrip,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
 let app=load('Phosphor.html');
 const $=document.getElementById;
-$('gain').value='1.3';$('light').value='8';$('night').value='2';$('from').value='22:00';$('until').value='07:00';$('dim').checked=true;
+$('showPeaks').checked=true;$('gain').value='1.3';$('light').value='8';$('night').value='2';$('from').value='22:00';$('until').value='07:00';$('dim').checked=true;
 $('online').checked=true;$('speed').value='16';$('units').value='f';$('place').value='Rock Hill SC';
 $('msg').value='TESTING 123 THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG!';
 const wx=app.weatherData({current:{temperature_2m:72.2,wind_speed_10m:4.6,relative_humidity_2m:63,weather_code:2},daily:{temperature_2m_max:[75],temperature_2m_min:[52],precipitation_probability_max:[40]}});
@@ -60,6 +60,37 @@ for(let j=0;j<600;j++){
  for(let i=0;i<40;i++)if(cells[i]>=246){assert.equal(mem[cells[i]],app.ram()[cells[i]-246]);for(let j=0;j<35;j++)assert.equal(mem[cells[i]][j],frame.pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5])}
  if(j)n+=out.length;
 }
+}
+// Exercise each frequency band and both display palettes.
+if(fps===30){
+ const bins=new Uint8Array(4096),edges=app.spectrumEdges(48000,8192);
+ for(const rate of [44100,48000,96000]){
+  const e=app.spectrumEdges(rate,8192);assert.equal(e.length,21);
+  assert(e.every((v,i)=>v<=4096&&(!i||v>e[i-1])))
+ }
+ app.choose(6);app.mockAudio(bins);$('gain').value='1';
+ function checkFrame(){
+  const frame=app.scene(6,0),r=app.compile(frame);assert(r.n<=9);decode(r.out);
+  for(let i=0;i<40;i++){
+   const dots=screen[i]<246?app.romDots[screen[i]]:mem[screen[i]];
+   for(let j=0;j<35;j++)assert.equal(+dots[j],frame.pixels[100*(7*Math.floor(i/20)+Math.floor(j/5))+5*(i%20)+j%5])
+  }
+  return frame.pixels
+ }
+ for(const enabled of [false,true]){
+  $('showPeaks').checked=enabled;$('showPeaks').onchange();
+  for(let band=0;band<20;band++){
+   $('showPeaks').onchange();bins.fill(0);bins[edges[band]]=255;
+   const loud=checkFrame();assert.equal(loud.reduce((a,b)=>a+b),70);assert(loud[5*band]);
+   bins.fill(0);const quiet=checkFrame();assert.equal(quiet.reduce((a,b)=>a+b),enabled?5:0);
+   if(enabled){app.hold[band]=performance.now()/1000-.28;assert(checkFrame()[300+5*band]);app.hold[band]=performance.now()/1000-2;assert(!checkFrame().some(Boolean))}
+  }
+  for(let j=0;j<300;j++){
+   for(let i=0;i<20;i++)bins[edges[i]]=42+Math.round(((i*7+j)%15)*213/14);
+   checkFrame()
+  }
+ }
+ app.mockAudio(null);$('gain').value='1.3';$('showPeaks').checked=true;
 }
 // Replay every column of each sample through the simulated device.
 // Compare decoded ROM/UDC output with the source, not the browser preview.
