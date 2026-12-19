@@ -1,10 +1,10 @@
 # Phosphor 2.0
 
-Single-file Web Serial controller for a 20 × 2 IEE VFD. Open the downloaded Phosphor.html in desktop Chrome or Edge. No package installation or build step is needed.
+Single-file Web Serial controller for a 20 × 2 IEE VFD. [Open Phosphor in your browser](https://macsboost.github.io/phosphor/) using desktop Chrome or Edge. No package installation or build step is needed.
 
 ## Playing Phosphor 2.0
 
-Open Phosphor.html in a desktop browser. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
+Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
 There are 51 selectable modes, including eight interludes and one calibration pattern. Some scenes appear in more than one group.
 
