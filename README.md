@@ -1,12 +1,12 @@
-# Phosphor 2.5
+# Phosphor 2.6
 
 Single-file Web Serial controller for a 20 × 2 IEE VFD. [Open Phosphor in your browser](https://macsboost.github.io/phosphor/) using desktop Chrome or Edge. No package installation or build step is needed.
 
-## Playing Phosphor 2.5
+## Playing Phosphor 2.6
 
-Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
+Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
-There are 56 selectable modes, including eight interludes and one calibration pattern. Some scenes appear in more than one group.
+There are 57 selectable modes, including eight interludes and one calibration pattern. Some scenes appear in more than one group.
 
 | Collection | Scenes |
 | --- | --- |
@@ -19,7 +19,7 @@ There are 56 selectable modes, including eight interludes and one calibration pa
 
 **Scene controls** appear below the preview. Changes are saved for each scene in this browser. Speed scales movement while playlist time sets the real seconds per scene. Move playlist time fully left to follow the global setting. Brightness cap can lower the global or nighttime level. Reset scene restores just the current scene. Dot test has no motion controls. Clock speed adjusts digit roll, and Spectrum speed affects its demo input. Automatic interludes follow their animation speed and finish before switching.
 
-**MACSBOOST** groups the original flip with five new versions. Choose Play this group to loop them. Enter up to 20 printable ASCII characters each in **Line 1** and **Line 2**. The original MACSBOOST effect starts at the upper left, turns edge-on at the center, lands at the lower right and retraces the same path. At normal speed the round trip takes 6.4 seconds including a pause at each end. The other five effects center both messages. Leave Line 2 empty for single-message playback. **Apply to all** copies both lines to all six MACSBOOST animations once, including an empty Line 2. You can then edit any one independently. The button preserves scene sliders and leaves Scatter and the marquee alone. Mixed case, numbers, punctuation and internal spaces are supported. The preview updates while you type. Press Enter or leave the field to resume playlist changes. Clear Line 1 to restore MACSBOOST without changing the sliders. Text is saved per scene in this browser. Letter placement, rotation centers and flip timing adapt to the length. Longer signs use smaller groups of turning letters in Barrel Roll, Domino and Ripple. Vortex spirals inward for wide text. Scatter under Effects also has its own text. Perspective adjusts depth independently for each version. The new flips use built-in lettering when facing forward to leave slots free for moving letters.
+**MACSBOOST** groups the original flip with five new versions. Choose Play this group to loop them. Enter up to 20 printable ASCII characters each in **Line 1** and **Line 2**. The original MACSBOOST effect starts at the upper left, turns edge-on at the center, lands at the lower right and retraces the same path. At normal speed the round trip takes 6.4 seconds including a pause at each end. Select **Transition → Vertical flip** on the original effect to fold the centered first message down into the second and back. Cascade limits the moving letters to six at a time so the others can use built-in lettering. Disable Cascade for a simultaneous whole-line flip. Dense text can lose detail in simultaneous mode. The other five effects center both messages. Leave Line 2 empty for single-message playback. **Apply to all** copies both lines to all six MACSBOOST animations once, including an empty Line 2. You can then edit any one independently. The button preserves scene sliders and leaves Scatter and the marquee alone. Mixed case, numbers, punctuation and internal spaces are supported. The preview updates while you type. Press Enter or leave the field to resume playlist changes. Clear Line 1 to restore MACSBOOST without changing the sliders. Text is saved per scene in this browser. Letter placement, rotation centers and flip timing adapt to the length. Longer signs use smaller groups of turning letters in Barrel Roll, Domino and Ripple. Vortex spirals inward for wide text. Scatter under Effects also has its own text. Perspective adjusts depth independently for each version. The new flips use built-in lettering when facing forward to leave slots free for moving letters.
 
 **PHOS** follows the pointer within the page, tracks a ball, watches a snippet of the marquee and falls asleep after 45 seconds without page input. Move or click to wake him. He responds to active audio and available weather or feed errors. This is a local animation with scripted behavior. Select PHOS manually with Playlist off to see the entire routine.
 
@@ -33,7 +33,7 @@ There are 56 selectable modes, including eight interludes and one calibration pa
 
 Use the same profile that worked in 1.2. For a new display, confirm IEE native mode, European font, 19200 baud and 8N1. Select Dot test and check the diagonal before trying animation. Keep the page visible and close other applications using the COM port. The browser asks you to choose the port. There is no serial readback.
 
-The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 2.5 animation pack and brightness commands have been tested in software only.
+The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 2.6 animation pack and brightness commands have been tested in software only.
 
 ## Tickers
 
@@ -47,6 +47,7 @@ Weather and News finish the item in progress before rotating. Marquee resumes on
 
 ## Controls
 
+- **Flip Clock** shows local hours, minutes and seconds with six large digits. Each changing digit folds down across the row gap. Cascade starts with the seconds and flips one changed digit at a time. Turn it off for simultaneous flips. Flip speed changes the animation length, and even a midnight rollover finishes within 900 ms.
 - **Clock** shows local 24-hour time and seconds. Minute changes roll in from the rightmost digit.
 - **Spectrum** uses 20 logarithmic bands from 45 Hz to 16 kHz, one per character column. Peak indicators default to on and the setting is saved locally. Each peak holds for 220 ms and then drops one internal level every 90 ms. Markers snap to the available rows and appear when separated from the bar. With peaks enabled the bars use stepped heights to leave room for the markers. Disable peaks for all 14 pixel heights. Click Microphone or Share audio and include a tab or system audio track. The browser may ask to share video as well. Phosphor uses only the audio track for analysis and never uploads it. Stop audio ends capture. The original Equalizer remains a synthetic animation.
 - **Aquarium** uses two animated fish and two bubble streams.
