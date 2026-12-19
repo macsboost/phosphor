@@ -3,7 +3,7 @@
 body{background:#101517;color:#e7edea;font:16px/1.5 system-ui;margin:7vh auto;width:min(92%,960px)}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{letter-spacing:-2px;font-size:36px;margin:0}small,output,b{font:13px monospace;letter-spacing:1px;color:#89eed7}canvas{width:100%;display:block;filter:drop-shadow(0 0 5px #00ffbe66)}article{background:#041414;border:9px solid #30383a;border-radius:16px;box-shadow:inset 0 4px 20px black,0 10px 30px #0005;padding:4% 3%;margin:22px 0}button,select,input{padding:11px;background:#20292c;color:inherit;border:1px solid #455155;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button,select{cursor:pointer}button.active,button:hover{color:#101517;background:#8df5d9}input[type=text]{width:100%;margin:8px 0 18px}p,label,details{color:#aebfc2;font-size:14px}details{border-top:1px solid #394348;margin-top:22px;padding-top:16px}summary{cursor:pointer;color:white}output{display:block;margin:16px 0}a{color:#8df5d9}
 body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-color:#77edd2;vertical-align:middle}details section{margin:14px 0;gap:16px}summary{font-weight:600}section.strip{margin-top:18px}#queue label{color:#ceeee7}button:disabled{opacity:.5}#modes button{font-size:14px;padding:9px 12px}#level{min-width:72px}#glass{transition:opacity .25s}
 </style>
-<header><h1>Phosphor <small>1.5</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
+<header><h1>Phosphor <small>1.6</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
 <article><canvas id="glass" width="1200" height="170"></canvas></article>
 <section id="modes"></section><p id="desc"></p>
 <label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
@@ -20,7 +20,7 @@ body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-
 </details>
 <details id="tickerPanel"><summary>Weather, news &amp; scrolling</summary>
 <section><label><input type="checkbox" id="online" checked> Live feeds</label><label>Pixels per second <select id="speed"><option>8</option><option>12</option><option selected>16</option><option>20</option></select></label><button id="updateFeeds">Refresh both</button></section>
-<p>Weather and News load when shown. The whole lower row scrolls one pixel at a time. Automatic spacing keeps a spare pattern available. Very long words may split at a hyphen. The playlist finishes the current item before moving on. A low frame limit may slow the crawl.</p>
+<p>Weather and News load when shown. The whole lower row scrolls one pixel at a time. Built-in characters and custom patterns share the row. Only exact dot matches use the built-in font. Automatic spacing keeps a spare slot available. Very long words may split at a hyphen. The playlist finishes the current item before moving on. A low frame limit may slow the crawl.</p>
 <section><label>City label <input id="place" type="text" maxlength="13" value="Rock Hill SC"></label><label>Latitude <input id="wxlat" type="number" min="-90" max="90" step="any" value="34.93"></label><label>Longitude <input id="wxlon" type="number" min="-180" max="180" step="any" value="-81.03"></label><label>Units <select id="units"><option value="f">°F / mph</option><option value="c">°C / km/h</option></select></label><button id="wxloc">Use my location</button></section>
 <p>Coordinates set the forecast. The label is for display only. <a href="https://open-meteo.com/">Open-Meteo</a> receives coordinates rounded to two decimals every 10 minutes while active. Location resets to Rock Hill on reload.</p><p id="wxState">Ready</p>
 <section><label>Headlines <select id="source"><option value="us">BBC US &amp; Canada</option><option value="world">BBC World</option><option value="tech">BBC Technology</option><option value="science">BBC Science</option><option value="hn">Hacker News</option></select></label></section>
@@ -309,49 +309,98 @@ const narrow={
  0:[62,65,62],1:[66,127,64],2:[121,73,79],3:[65,73,54],4:[15,8,127],
  5:[79,73,49],6:[62,73,49],7:[1,121,7],8:[54,73,54],9:[70,73,62]
 };
+// IEE Century Figure 3-4. Column bits run top to bottom from the LSB.
+// Use only the shared printable ASCII range and the two vertical edge strokes.
+const rom={"32":[0,0,0,0,0],"33":[0,0,95,0,0],"34":[0,7,0,7,0],"35":[20,127,20,127,20],"36":[36,42,127,42,18],"37":[35,19,8,100,98],"38":[54,73,86,32,80],"39":[0,0,7,0,0],"40":[28,34,65,0,0],"41":[0,0,65,34,28],"42":[34,20,127,20,34],"43":[8,8,62,8,8],"44":[0,64,48,0,0],"45":[8,8,8,8,8],"46":[0,0,64,0,0],"47":[96,16,8,4,3],"48":[62,81,73,69,62],"49":[0,66,127,64,0],"50":[114,73,73,73,70],"51":[34,65,73,73,54],"52":[24,20,18,127,16],"53":[39,69,69,69,57],"54":[60,74,73,73,48],"55":[1,113,9,5,3],"56":[54,73,73,73,54],"57":[6,73,73,41,30],"58":[0,0,20,0,0],"59":[0,64,52,0,0],"60":[8,20,34,65,0],"61":[20,20,20,20,20],"62":[0,65,34,20,8],"63":[2,1,89,5,2],"64":[62,65,93,85,30],"65":[124,18,17,18,124],"66":[65,127,73,73,54],"67":[62,65,65,65,34],"68":[65,127,65,65,62],"69":[127,73,73,73,65],"70":[127,9,9,9,1],"71":[62,65,65,81,114],"72":[127,8,8,8,127],"73":[0,65,127,65,0],"74":[32,64,64,64,63],"75":[127,8,20,34,65],"76":[127,64,64,64,64],"77":[127,2,4,2,127],"78":[127,4,8,16,127],"79":[62,65,65,65,62],"80":[127,9,9,9,6],"81":[62,65,81,33,94],"82":[127,9,25,41,70],"83":[38,73,73,73,50],"84":[1,1,127,1,1],"85":[63,64,64,64,63],"86":[7,24,96,24,7],"87":[127,32,24,32,127],"88":[99,20,8,20,99],"89":[3,4,120,4,3],"90":[97,81,73,69,67],"91":[127,127,65,65,65],"92":[3,4,8,16,96],"93":[65,65,65,127,127],"94":[4,2,1,2,4],"95":[64,64,64,64,64],"96":[2,4,8,0,0],"97":[32,84,84,84,120],"98":[127,72,72,72,48],"99":[56,68,68,68,68],"100":[48,72,72,72,127],"101":[56,84,84,84,8],"102":[0,8,126,9,2],"103":[8,84,84,84,56],"104":[127,8,8,8,112],"105":[0,0,122,0,0],"106":[0,32,64,64,61],"107":[0,127,16,40,68],"108":[0,65,127,64,0],"109":[124,4,56,4,124],"110":[124,8,4,4,120],"111":[56,68,68,68,56],"112":[124,20,20,20,8],"113":[8,20,20,20,124],"114":[124,8,4,4,8],"115":[72,84,84,84,36],"116":[4,4,127,4,4],"117":[60,64,64,64,60],"118":[28,32,64,32,28],"119":[60,64,48,64,60],"120":[68,40,16,40,68],"121":[4,72,48,8,4],"122":[68,100,84,76,68],"123":[8,54,65,65,0],"124":[0,0,54,0,0],"125":[0,65,65,54,8],"126":[4,2,2,2,1],"235":[127,0,0,0,0],"239":[0,0,0,0,127]};
+const codeOf=cols=>cols.reduce((a,c)=>a*128+c,0);
+const romCode=new Map(Object.entries(rom).map(([code,cols])=>[codeOf(cols),+code]));
+const asDots=cols=>Array.from({length:35},(_,j)=>(cols[j%5]>>(j/5|0))&1).join('');
+const romDots=Object.fromEntries(Object.entries(rom).map(([c,cols])=>[c,asDots(cols)]));
+const romByDots=new Map(Object.entries(romDots).map(([c,dots])=>[dots,+c]));
+function tileAt(bits,x){
+ let v=0;
+ for(let j=x;j<x+5;j++)v=v*128+(bits[j]||0);
+ return v
+}
+function nativeLetter(ch){
+ const cols=rom[ch.charCodeAt(0)]||letters[ch]||letters['?'];
+ let a=0,b=cols.length;while(a<b&&!cols[a])a++;while(b>a&&!cols[b-1])b--;
+ return cols.slice(a,b)
+}
+// Produce alternative widths for a whole word. Never change a letter mid-scroll.
+function candidates(chars){
+ const result=[],seen=new Set();
+ for(let style=0;style<7;style++){
+  const bits=[];
+  chars.forEach((ch,i)=>{
+   const small=narrow[ch]||letters[ch]||letters['?'];
+   const native=style===0||style>=3&&(i+style)%4===0;
+   if(i)bits.push(0);
+   bits.push(...(native?nativeLetter(ch):style===1?letters[ch]||small:small))
+  });
+  const key=bits.join(',');if(seen.has(key))continue;seen.add(key);
+  // Record non-ROM tiles by alignment. An exact ROM tile costs no RAM.
+  const rows=Array.from({length:5},()=>[]);let hits=0;
+  for(let x=-4;x<bits.length;x++){
+   const code=tileAt(bits,x);
+   if(romCode.has(code)){if(code)hits++;continue}
+   rows[(x+5)%5].push(x)
+  }
+  if(rows.every(row=>row.length<=9))result.push({bits,rows,hits})
+ }
+ return result
+}
 function wideStrip(text){
- // Each lit column x can occur in cells starting at x-4 through x.
- // Track the last nine occupied cell starts for each of five alignments.
- // Keep start #10 at least 100 dots from #1, even on partial letters.
- const strip=[],history=Array.from({length:5},()=>[]);
- function append(word){
-  const bits=word.flatMap(g=>[...g,0]);bits.pop();
-  const lit=[];
-  for(let j=0;j<bits.length;j++)if(bits[j]){
-   for(let k=Math.max(j-4,(lit.at(-1)??-5)+1);k<=j;k++)lit.push(k)
-  }
-  let at=strip.length+(strip.length?3:0);
-  place:for(;;at++){
-   const used=[0,0,0,0,0];
-   for(const k of lit){
-    const start=at+k,r=(start+5)%5,row=history[r];
-    if(start===row.at(-1))continue;
-    const n=++used[r];
-    if(n>9)throw Error('Word exceeds display budget');
-    if(row.length+n>=10&&start-row.at(n-10)<100)continue place
-   }
-   break
-  }
-  for(const k of lit){
-   const start=at+k,row=history[(start+5)%5];
-   if(row.at(-1)!==start){row.push(start);if(row.length>9)row.shift()}
-  }
-  while(strip.length<at)strip.push(0);
-  strip.push(...bits)
- }
+ // In each alignment the tenth programmable cell must be at least
+ // twenty cells beyond the first. Four blank dots keep adjacent word
+ // footprints independent, even when the cell grid cuts a letter.
+ const tokens=[];
  for(const word of clean(text).split(' ').filter(Boolean)){
-  const chars=Array.from(word);
-  if(raster(word).length<=42){append(chars.map(c=>letters[c]||letters['?']));continue}
-  let glyphs=chars.map(c=>narrow[c]||letters[c]||letters['?']);
-  // Only exceptionally long tokens need a continuation mark.
-  while(glyphs.length){
-   let n=0,width=-1;
-   while(n<glyphs.length&&width+1+glyphs[n].length<=41)width+=1+glyphs[n++].length;
-   if(n===glyphs.length){append(glyphs);break}
-   while(width>37)width-=glyphs[--n].length+1;
-   append([...glyphs.splice(0,n),letters['-']])
+  let rest=Array.from(word);
+  while(rest.length){
+   let n=Math.min(14,rest.length),options;
+   do{
+    options=candidates(n===rest.length?rest:rest.slice(0,n).concat('-'));
+    if(options.length)break;
+    n--
+   }while(n);
+   if(!n)throw Error('Unsupported glyph width');
+   tokens.push(options);rest=rest.slice(n)
   }
  }
+ let plans=[{end:0,rows:[[],[],[],[],[]],score:0,hits:0,space:0}];
+ for(const options of tokens){
+  const next=[];
+  for(const prev of plans)for(const opt of options){
+   const min=prev.end+(prev.end?4:0);
+   // Evaluate all five placements without rescanning the entire message.
+   for(let phase=0;phase<5;phase++){
+    let at=min+phase;
+    for(let i=0;i<5;i++){
+     const before=prev.rows[(at+i)%5],after=opt.rows[i];
+     for(let j=Math.max(0,9-before.length);j<after.length;j++){
+      const limit=before[before.length+j-9]+100-after[j];
+      if(at<limit)at+=5*Math.ceil((limit-at)/5)
+     }
+    }
+    const end=at+opt.bits.length,space=prev.space+at-prev.end,hits=prev.hits+opt.hits;
+    // Prefer small gaps, then consume slack with more legible native letters.
+    next.push({prev,opt,at,end,space,hits,score:end+space*.48-hits*1.08})
+   }
+  }
+  next.sort((a,b)=>a.score-b.score);
+  plans=[];const unique=new Set();
+  for(const p of next){
+   const signature=(p.end%5)+'/'+p.opt.bits.length+'/'+p.opt.hits;
+   if(unique.has(signature))continue;
+   unique.add(signature);
+   p.rows=p.prev.rows.map((row,i)=>row.concat(p.opt.rows[(i-p.at%5+5)%5].map(x=>x+p.at)).slice(-9));
+   plans.push(p);if(plans.length===10)break
+  }
+ }
+ const strip=Array(plans[0].end).fill(0);
+ for(let p=plans[0];p.prev;p=p.prev)for(let i=0;i<p.opt.bits.length;i++)strip[p.at+i]=p.opt.bits[i];
+ while(strip.length&&!strip[0])strip.shift();
  return strip
 }
 let marqueeResume=null;
@@ -414,18 +463,22 @@ function scene(m,t){
  else if(m===7)tank(dot,t);
  else if(m===8)aircraft(dot,print,t);
  else for(let i=0;i<40;i++)for(let j=0;j<7;j++)dot(i%20*5+(j<5?j:j-2),Math.floor(i/20)*7+(j<5?j:6))
- return {pixels,cells}
+ return {pixels,cells,tickerRow:m===2||m===9||m===10}
 }
 // Convert a 100 x 14 bitmap into shared tiles. Keep frequent patterns, approximate overflow by Hamming distance.
 const slots=Array.from({length:10},(_,i)=>i);
 let age=Array(10).fill(0),serialFrame=0;
-function compile({pixels,cells}){
+function compile({pixels,cells,tickerRow=false}){
  const count=new Map(),tiles=cells.map((_,i)=>{
   let s='';
   for(let j=0;j<35;j++)s+=pixels[(Math.floor(i/20)*7+Math.floor(j/5))*100+i%20*5+j%5];
+  if(tickerRow&&i>=20&&romByDots.has(s)&&s.includes('1')){
+   cells[i]=romByDots.get(s);return ''
+  }
   if(s.includes('1'))count.set(s,(count.get(s)||0)+1);
   return s
  });
+ if(tickerRow&&count.size>9)throw Error('Ticker pattern budget exceeded');
  const keep=[...count.keys()].sort((a,b)=>count.get(b)-count.get(a)).slice(0,10);
  const target=tiles.map((s,i)=>{
   if(!count.has(s))return cells[i];
@@ -493,7 +546,7 @@ function compile({pixels,cells}){
  prev=current;
  return {out,cells:current,n:count.size}
 }
-const font={},buf=document.createElement('canvas');buf.width=5;buf.height=7;const g=buf.getContext('2d',{willReadFrequently:true});
+const font={...romDots},buf=document.createElement('canvas');buf.width=5;buf.height=7;const g=buf.getContext('2d',{willReadFrequently:true});
 function glyph(c){if(c>=246)return ram[c-246];if(!font[c]){g.clearRect(0,0,5,7);g.font='bold 9px monospace';g.fillText(String.fromCharCode(c),0,7,5);let a=g.getImageData(0,0,5,7).data;font[c]=Array.from({length:35},(_,i)=>+(a[4*i+3]>80)).join('')}return font[c]}
 function draw(cells){ctx.clearRect(0,0,1200,170);cells.forEach((c,i)=>{let s=glyph(c);for(let j=0;j<35;j++){ctx.fillStyle=s[j]=='1'?'#89ffdf':'#112929';ctx.fillRect(i%20*60+j%5*10+6,Math.floor(i/20)*90+Math.floor(j/5)*10+6,8,8)}})}
 let cursorPending=true;
@@ -513,7 +566,7 @@ let wireEnd=0,frameDue=0;
 async function tick(){
  let now=performance.now(),dt=now-last;last=now;
  if(!paused||!prev.length){if(!paused){t+=Math.min(dt,150)/1000;rotate();}let {out,cells,n}=compile(scene(mode,t));draw(cells);frames++;bytes+=out.length;
- if(now-start>=1000){$('stats').textContent=Math.round(frames*1000/(now-start))+' FPS   ·   '+Math.round(bytes*1000/(now-start))+' / 1920 B/s   ·   '+Math.min(n,10)+' / 10 glyphs   ·   '+Math.max(0,n-10)+' approximated';frames=bytes=0;start=now}
+ if(now-start>=1000){$('stats').textContent=Math.round(frames*1000/(now-start))+' FPS   ·   '+Math.round(bytes*1000/(now-start))+' / 1920 B/s   ·   '+Math.min(n,10)+' / 10 glyphs   ·   '+Math.max(0,n-10)+' approximated'+([2,9,10].includes(mode)?'   ·   '+cells.slice(20).filter(v=>v>32&&v<246).length+' built-in':'');frames=bytes=0;start=now}
  await transmit(out)
  const interval=1000/+$('rate').value;
  // Carry fractional timing forward. Limit queued work to one frame.
