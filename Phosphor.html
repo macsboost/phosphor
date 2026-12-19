@@ -3,7 +3,7 @@
 body{background:#101517;color:#e7edea;font:16px/1.5 system-ui;margin:7vh auto;width:min(92%,960px)}header,section{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}h1{letter-spacing:-2px;font-size:36px;margin:0}small,output,b{font:13px monospace;letter-spacing:1px;color:#89eed7}canvas{width:100%;display:block;filter:drop-shadow(0 0 5px #00ffbe66)}article{background:#041414;border:9px solid #30383a;border-radius:16px;box-shadow:inset 0 4px 20px black,0 10px 30px #0005;padding:4% 3%;margin:22px 0}button,select,input{padding:11px;background:#20292c;color:inherit;border:1px solid #455155;border-radius:7px;font:inherit;max-width:100%;box-sizing:border-box}button,select{cursor:pointer}button.active,button:hover{color:#101517;background:#8df5d9}input[type=text]{width:100%;margin:8px 0 18px}p,label,details{color:#aebfc2;font-size:14px}details{border-top:1px solid #394348;margin-top:22px;padding-top:16px}summary{cursor:pointer;color:white}output{display:block;margin:16px 0}a{color:#8df5d9}
 body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-color:#77edd2;vertical-align:middle}details section{margin:14px 0;gap:16px}summary{font-weight:600}section.strip{margin-top:18px}#queue label{color:#ceeee7}button:disabled{opacity:.5}#modes button{font-size:14px;padding:9px 12px}#level{min-width:72px}#glass{transition:opacity .25s}
 </style>
-<header><h1>Phosphor <small>1.4</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
+<header><h1>Phosphor <small>1.5</small></h1><small>IEE &nbsp; / &nbsp; 20 × 2 &nbsp; • &nbsp; 19,200</small></header>
 <article><canvas id="glass" width="1200" height="170"></canvas></article>
 <section id="modes"></section><p id="desc"></p>
 <label>Marquee message<input type=text id="msg" maxlength=300 value="TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN"></label>
@@ -20,7 +20,7 @@ body{margin:4vh auto;padding:0 14px}input[type=number]{width:108px}input{accent-
 </details>
 <details id="tickerPanel"><summary>Weather, news &amp; scrolling</summary>
 <section><label><input type="checkbox" id="online" checked> Live feeds</label><label>Pixels per second <select id="speed"><option>8</option><option>12</option><option selected>16</option><option>20</option></select></label><button id="updateFeeds">Refresh both</button></section>
-<p>Weather and News load when shown. A 45-pixel strip on the right moves one column at a time. The playlist finishes the current item before moving on. A low frame limit may slow the crawl.</p>
+<p>Weather and News load when shown. The whole lower row scrolls one pixel at a time. Automatic spacing keeps a spare pattern available. Very long words may split at a hyphen. The playlist finishes the current item before moving on. A low frame limit may slow the crawl.</p>
 <section><label>City label <input id="place" type="text" maxlength="13" value="Rock Hill SC"></label><label>Latitude <input id="wxlat" type="number" min="-90" max="90" step="any" value="34.93"></label><label>Longitude <input id="wxlon" type="number" min="-180" max="180" step="any" value="-81.03"></label><label>Units <select id="units"><option value="f">°F / mph</option><option value="c">°C / km/h</option></select></label><button id="wxloc">Use my location</button></section>
 <p>Coordinates set the forecast. The label is for display only. <a href="https://open-meteo.com/">Open-Meteo</a> receives coordinates rounded to two decimals every 10 minutes while active. Location resets to Rock Hill on reload.</p><p id="wxState">Ready</p>
 <section><label>Headlines <select id="source"><option value="us">BBC US &amp; Canada</option><option value="world">BBC World</option><option value="tech">BBC Technology</option><option value="science">BBC Science</option><option value="hn">Hacker News</option></select></label></section>
@@ -299,6 +299,62 @@ try{
  $('units').value=cfg.units==='c'?'c':'f';$('speed').value=cfg.speed||16}
 }catch{}
 document.addEventListener('change',saveFeeds);
+// Narrow capitals keep longer words together. Same seven-row baseline.
+const narrow={
+ A:[126,9,126],B:[127,73,54],C:[62,65,65],D:[127,65,62],E:[127,73,65],
+ F:[127,9,1],G:[62,65,121],H:[127,8,127],I:[127],J:[32,64,63],
+ K:[127,8,119],L:[127,64,64],M:[127,6,127],N:[127,14,127],O:[62,65,62],
+ P:[127,9,6],Q:[62,97,94],R:[127,9,118],S:[70,73,49],T:[1,127,1],
+ U:[63,64,63],V:[31,96,31],W:[127,48,127],X:[119,8,119],Y:[7,120,7],Z:[113,73,71],
+ 0:[62,65,62],1:[66,127,64],2:[121,73,79],3:[65,73,54],4:[15,8,127],
+ 5:[79,73,49],6:[62,73,49],7:[1,121,7],8:[54,73,54],9:[70,73,62]
+};
+function wideStrip(text){
+ // Each lit column x can occur in cells starting at x-4 through x.
+ // Track the last nine occupied cell starts for each of five alignments.
+ // Keep start #10 at least 100 dots from #1, even on partial letters.
+ const strip=[],history=Array.from({length:5},()=>[]);
+ function append(word){
+  const bits=word.flatMap(g=>[...g,0]);bits.pop();
+  const lit=[];
+  for(let j=0;j<bits.length;j++)if(bits[j]){
+   for(let k=Math.max(j-4,(lit.at(-1)??-5)+1);k<=j;k++)lit.push(k)
+  }
+  let at=strip.length+(strip.length?3:0);
+  place:for(;;at++){
+   const used=[0,0,0,0,0];
+   for(const k of lit){
+    const start=at+k,r=(start+5)%5,row=history[r];
+    if(start===row.at(-1))continue;
+    const n=++used[r];
+    if(n>9)throw Error('Word exceeds display budget');
+    if(row.length+n>=10&&start-row.at(n-10)<100)continue place
+   }
+   break
+  }
+  for(const k of lit){
+   const start=at+k,row=history[(start+5)%5];
+   if(row.at(-1)!==start){row.push(start);if(row.length>9)row.shift()}
+  }
+  while(strip.length<at)strip.push(0);
+  strip.push(...bits)
+ }
+ for(const word of clean(text).split(' ').filter(Boolean)){
+  const chars=Array.from(word);
+  if(raster(word).length<=42){append(chars.map(c=>letters[c]||letters['?']));continue}
+  let glyphs=chars.map(c=>narrow[c]||letters[c]||letters['?']);
+  // Only exceptionally long tokens need a continuation mark.
+  while(glyphs.length){
+   let n=0,width=-1;
+   while(n<glyphs.length&&width+1+glyphs[n].length<=41)width+=1+glyphs[n++].length;
+   if(n===glyphs.length){append(glyphs);break}
+   while(width>37)width-=glyphs[--n].length+1;
+   append([...glyphs.splice(0,n),letters['-']])
+  }
+ }
+ return strip
+}
+let marqueeResume=null;
 function ticker(id,time,dot,print){
  const feed=feeds[id],stamp=new Date().toTimeString().slice(0,8);
  if(feed){
@@ -314,23 +370,28 @@ function ticker(id,time,dot,print){
  if(!crawl||crawl.id!==id||(!feed&&crawl.custom!==custom)||time<crawl.last||crawl.done){
   const i=feed?feed.index%feed.items.length:0;
   const text=feed?feed.items[i]:custom;
-  const strip=raster(text||' ');
-  crawl={id,custom,strip,pos:0,last:time,frac:0,done:false,title:feed?.title,badge:feed?.badge,index:i,total:feed?.items.length};
+  const strip=wideStrip(text||'');
+  const start=!feed&&marqueeResume?.custom===custom?marqueeResume.pos:0;
+  crawl={id,custom,strip,pos:start,last:time,frac:0,done:false,title:feed?.title,badge:feed?.badge,index:i,total:feed?.items.length};
  }
  const c=crawl;
  c.frac+=Math.max(0,Math.min(.15,time-c.last))*(+$('speed').value||16);c.last=time;
  // A late frame never skips a column or queues a burst of old frames.
  if(c.frac>=1-1e-9){c.pos++;c.frac=Math.min(.75,c.frac-1)}
- const loop=c.strip.length+18;
- if(feed&&c.pos>=c.strip.length+3){
-  c.done=true;feed.index=(c.index+1)%feed.items.length
+ // Start at column 99 and keep the last column until it exits at 0.
+ const end=c.strip.length+99;
+ const offset=c.pos-99;
+ const right=feed?.error?'CACHE':id===9?c.badge:id===10?(c.index+1)+'/'+c.total:stamp;
+ print(0,(feed?c.title:'ON AIR').slice(0,19-right.length).padEnd(20-right.length)+right);
+ for(let x=0;x<100;x++){
+  const col=c.strip[offset+x]||0;
+  for(let y=0;y<7;y++)if(col&(1<<y))dot(x,7+y)
  }
- print(0,(feed?c.title:'ON AIR').padEnd(14).slice(0,14)+(feed?.error?'CACHE':stamp.slice(0,5)));
- print(20,(id===9?c.badge+' WX':id===10?'NEWS '+(c.index+1):stamp).slice(0,9));
- for(let x=0;x<45;x++){
-  const col=c.strip[feed?x+c.pos:(x+c.pos)%loop]||0;
-  for(let y=0;y<7;y++)if(col&(1<<y))dot(55+x,7+y)
+ if(c.pos>=end){
+  c.done=true;
+  if(feed)feed.index=(c.index+1)%feed.items.length
  }
+ if(!feed)marqueeResume={custom,pos:c.done?0:c.pos}
 }
 
 function scene(m,t){
@@ -402,6 +463,14 @@ function compile({pixels,cells}){
    for(let i=0;i<40;i++){
     let p=target[i];
     if(pending.includes(p)&&!priority.includes(p))priority.push(p)
+   }
+   // When leaving a ticker, first replace patterns still occupying the
+   // bottom row. Filling the empty top row first could exhaust the pool.
+   if(current.slice(0,20).every(c=>c<246)&&current.slice(20).some(c=>c>=246)){
+    const releases=p=>slots.filter(k=>!keep.includes(ram[k])&&current.includes(246+k)&&
+     current.every((c,i)=>c!==246+k||target[i]===p||typeof target[i]==='number'||ram.includes(target[i]))).length;
+    const scores=new Map(priority.map(p=>[p,releases(p)]));
+    priority.sort((a,b)=>scores.get(b)-scores.get(a))
    }
    pending=priority
   }
