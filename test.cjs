@@ -1,6 +1,6 @@
 const fs=require('fs'),assert=require('assert');
 const items={},window={addEventListener(){}},document={addEventListener(){},getElementById:id=>items[id]??={children:[],append(){},style:{},getContext(){},checked:false,value:'TEST'},createElement:()=>({append(){},getContext(){}})};
-function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,wideStrip,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
+function load(file){return new Function('window','document',fs.readFileSync(file,'utf8').replace('const victim=', 'if(global.test)throw Error(global.where);const victim=').split('<script>')[1].split('}tick()')[0]+'}\nreturn {compile,scene,reset,A,B,ram:()=>ram,clock,transmit,brightness,choose,rotate,mode:()=>mode,setWriter:w=>writer=w,elapsed:v=>t=v,setOrigin:v=>origin=v,traffic,feeds,rom,romCode,romDots,tileAt,wideStrip,raster,weatherData,headlines,pull,crawl:()=>crawl}') (window,document)}
 let app=load('Phosphor.html');
 const $=document.getElementById;
 $('gain').value='1.3';$('light').value='8';$('night').value='2';$('from').value='22:00';$('until').value='07:00';$('dim').checked=true;
@@ -11,12 +11,24 @@ assert.equal(wx.badge,'72F');assert(wx.items[0].includes('PRECIP 40%'));
 const news=app.headlines({items:[{title:'Wind &amp; rain: overnight update'},{title:'A very long test headline that should not be cut short by the rotation timer'}]},'us');
 assert.equal(news.items[0],'WIND & RAIN: OVERNIGHT UPDATE');
 for(const id of [9,10])Object.assign(app.feeds[id],id===9?wx:news,{due:Infinity});
-for(const message of ['A','X Y Z A B C D E','ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789','A'.repeat(300),'WWWWWWWWWWWWWW', $('msg').value,...news.items,...wx.items]){
+assert.deepEqual(app.rom[65],[124,18,17,18,124]);
+assert.deepEqual(app.rom[235],[127,0,0,0,0]);
+assert.deepEqual(app.rom[239],[0,0,0,0,127]);
+const samples=[$('msg').value,...wx.items,...news.items,
+ 'TILT ARCADE   *   NEW HIGH SCORE   *   MACSBOOST   1,284,500   *   INSERT COIN',
+ 'ROCK HILL SC TODAY IS SUNNY AND CLEAR','THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG','WORLD NEWS WASHINGTON NEW YORK'];
+let blank=0;
+for(const message of samples){
+ const strip=app.wideStrip(message);
+ blank+=strip.filter(v=>v===0).length;
+}
+console.log('Blank columns across nine samples:',blank);
+for(const message of ['A','X Y Z A B C D E','ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789','A'.repeat(300),'WWWWWWWWWWWWWW', ...samples]){
  const strip=app.wideStrip(message);
  assert(strip[0]&&strip.at(-1));
  for(let p=-99;p<strip.length;p++){
   let count=0;
-  for(let x=p;x<p+100;x+=5)if(strip[x]||strip[x+1]||strip[x+2]||strip[x+3]||strip[x+4])count++;
+  for(let x=p;x<p+100;x+=5)if(!app.romCode.has(app.tileAt(strip,x)))count++;
   assert(count<=9)
  }
 }
@@ -49,23 +61,52 @@ for(let j=0;j<600;j++){
  if(j)n+=out.length;
 }
 }
+// Replay every column of each sample through the simulated device.
+// Compare decoded ROM/UDC output with the source, not the browser preview.
+if(fps===30){
+ let hits=0,changes=0,peak=0,frames=0,total=0;
+ const original=$('msg').value;$('msg').value='';app.choose(2);app.scene(2,0);
+ for(const msg of samples){
+  $('msg').value=msg;app.choose(2);
+  for(let j=0;j<5000;j++){
+   global.where=['replay',profile,j];
+   const frame=app.scene(2,j/16),r=app.compile(frame),before=screen.slice();
+   const strip=app.crawl().strip;
+   decode(r.out);
+   frames++;total+=r.out.length;if(j)peak=Math.max(peak,r.out.length);
+   for(let i=20;i<40;i++){
+    const c=screen[i],pattern=c<246?app.romDots[c]:mem[c];
+    if(c>32&&c<246){hits++;if(before[i]>=246)changes++}
+    for(let x=0;x<5;x++){
+     const col=strip[j-99+(i-20)*5+x]||0;
+     for(let y=0;y<7;y++)assert.equal(+pattern[5*y+x],col>>y&1)
+    }
+   }
+   if(app.crawl().done)break;
+   assert(j<4999)
+  }
+ }
+ $('msg').value=original;
+ assert(hits>0&&changes>0);
+ console.log({profile,hits,changes,frames,peak,bytesPerSecond:Math.round(total*16/frames)})
+}
 // Run a complete full-width pass, including entry and exit.
 if(fps===30){
  app.choose(10);
- let edge=0,finished=false;
+ let edge=0,finished=false,native=0;
  for(let j=0;j<5000;j++){
   global.where=['headline',profile,j];
   const frame=app.scene(10,j/30),r=app.compile(frame);
-  assert(r.n<=9);decode(r.out);assert.deepEqual(screen,r.cells);
+  assert(r.n<=9);native+=r.cells.slice(20).filter(c=>c>32&&c<246).length;decode(r.out);assert.deepEqual(screen,r.cells);
   for(let x=0;x<100;x++)for(let y=0;y<7;y++){
    const c=screen[20+Math.floor(x/5)];
-   const actual=c<246?0:+mem[c][y*5+x%5];
+   const actual=c<246?+app.romDots[c][y*5+x%5]:+mem[c][y*5+x%5];
    assert.equal(actual,frame.pixels[(7+y)*100+x]);
    if(actual&&x===99)edge|=1;if(actual&&x===0)edge|=2;
   }
   if(app.crawl().done){finished=true;break}
  }
- assert(finished);assert.equal(edge,3)
+ assert(finished);assert.equal(edge,3);assert(native>0)
 }
 global.test=false;for(let j=0;j<200;j++){let pixels=Uint8Array.from({length:1400},()=>Math.random()>.5?1:0);let r=app.compile({pixels,cells:Array(40).fill(32)});decode(r.out);assert.deepEqual(screen,r.cells)}
 app.reset()
