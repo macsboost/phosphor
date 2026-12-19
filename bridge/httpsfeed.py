@@ -1,4 +1,4 @@
-"""Small verified HTTPS client for three fixed providers. No HTTP fallback."""
+"""Small verified HTTPS client for fixed providers and firmware releases. No HTTP fallback."""
 import asyncio
 import gc
 import os
@@ -7,8 +7,14 @@ import ssl
 import struct
 import sys
 
+try:
+    from . import slots
+except ImportError:
+    import slots
+
 _MICRO = sys.implementation.name == 'micropython'
 _GROUPS = {
+    'macsboost.github.io': '0123',
     'api.open-meteo.com': '0123',
     'feeds.bbci.co.uk': '1023',
     'hn.algolia.com': '0213',
@@ -83,7 +89,7 @@ def context(group):
         ctx.check_hostname = True
     # mbedTLS appends one DER root per call. Load small groups in turn to
     # leave heap for handshake buffers and the VFD player on non-PSRAM boards.
-    with open('ca' + group + '.bin', 'rb') as f:
+    with open(slots.asset('ca' + group + '.bin'), 'rb') as f:
         while True:
             size = f.read(2)
             if not size:
@@ -94,7 +100,8 @@ def context(group):
 
 
 class Response:
-    def __init__(self, reader):
+    def __init__(self, reader, limit=_BODY_LIMIT):
+        self.limit = limit
         self.reader = reader
         self.buf = b''
         self.total = 0
@@ -124,7 +131,7 @@ class Response:
                     raise ValueError('short HTTP body')
                 return False
             self.total += len(data)
-            if self.total > _BODY_LIMIT:
+            if self.total > self.limit:
                 raise ValueError('large HTTP body')
             if consume(data):
                 return True
@@ -177,10 +184,11 @@ async def _read(ip, host, path, consume, ctx):
     reader, writer = await asyncio.open_connection(ip, 443, ssl=ctx, server_hostname=host)
     try:
         request = ('GET ' + path + ' HTTP/1.1\r\nHost: ' + host +
-                   '\r\nUser-Agent: Phosphor-VFD/3.2\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n')
+                   '\r\nUser-Agent: Phosphor-VFD/3.3\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n')
         writer.write(request.encode())
         await writer.drain()
-        await Response(reader).stream(consume)
+        limit = 192 * 1024 if host == "macsboost.github.io" else _BODY_LIMIT
+        await Response(reader, limit).stream(consume)
     finally:
         writer.close()
         try:
@@ -193,8 +201,14 @@ class Client:
     def __init__(self, board):
         self.board = board
         self.order = _GROUPS.copy()
+        self.lock = asyncio.Lock()
 
     async def fetch(self, host, path, consume):
+        # A single TLS context at a time on boards without PSRAM.
+        async with self.lock:
+            await self._fetch(host, path, consume)
+
+    async def _fetch(self, host, path, consume):
         if (host not in self.order or not path.startswith('/') or len(path) > 1024
                 or any(ord(c) < 33 or ord(c) > 126 for c in path)):
             raise ValueError('unknown feed')
@@ -203,7 +217,8 @@ class Client:
             for group in self.order[host]:
                 gc.collect()
                 try:
-                    await asyncio.wait_for(_read(ip, host, path, consume, context(group)), 18)
+                    await asyncio.wait_for(_read(ip, host, path, consume, context(group)),
+                                           50 if host == "macsboost.github.io" else 18)
                 except ValueError as exc:
                     if 'not correctly signed by the trusted CA' in str(exc):
                         continue

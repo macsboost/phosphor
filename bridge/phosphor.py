@@ -5,6 +5,10 @@ import hashlib
 import json
 import os
 import sys
+try:
+    from . import slots
+except ImportError:
+    import slots
 
 
 def login(payload, token):
@@ -61,7 +65,7 @@ async def headers(reader):
 async def webpage(reader, writer):
     try:
         await asyncio.wait_for(headers(reader), 5)
-        with open("index.html.gz", "rb") as page:
+        with open(slots.asset("index.html.gz"), "rb") as page:
             writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
                          b"Content-Encoding: gzip\r\nConnection: close\r\nCache-Control: no-store\r\n"
                          b"X-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n\r\n")
@@ -152,7 +156,8 @@ async def ping(writer, session=None, button=None):
 
 
 class Bridge:
-    def __init__(self, board, player=None, clock=None):
+    def __init__(self, board, player=None, clock=None, firmware=None):
+        self.firmware = firmware
         self.board = board
         self.owner = None
         self.player = player
@@ -207,6 +212,72 @@ class Bridge:
         else:
             raise ValueError("unknown playlist command")
 
+    async def release(self, reader, writer):
+        """A paired browser chooses a version, never a URL or program bytes."""
+        update = self.firmware
+        current = slots.version()
+        await reply(writer, json.dumps(dict(v=1, ok=True, mode="firmware", current=current,
+                                            trial=slots.trial, size=self.player.size(strict=True))).encode())
+        kind, msg = await asyncio.wait_for(read_frame(reader), 12)
+        if kind == 8:
+            await reply(writer, b"", 8)
+            return
+        if kind != 1 or slots.trial:
+            raise ValueError("wait for a healthy boot before updating")
+        req = json.loads(msg.decode())
+        cmd = req.get("cmd")
+        if cmd not in ("check", "install"):
+            raise ValueError("unsupported firmware command")
+        try:
+            info = await asyncio.wait_for(update.check(), 85)
+        except Exception:
+            raise ValueError("cannot verify release, check Wi-Fi and internet")
+        if cmd == "check":
+            await reply(writer, json.dumps(info).encode())
+            return
+        if not info["available"] or info["latest"] != req.get("version"):
+            raise ValueError("release changed, check for updates again")
+        if self.player.error:
+            raise ValueError("resolve saved show error before updating")
+
+        async def progress():
+            previous = -1
+            while True:
+                await asyncio.sleep(.4)
+                rx = update.receiver
+                if rx and previous != rx.count:
+                    previous = rx.count
+                    await reply(writer, ('{"event":"download","received":%d}' % previous).encode())
+
+        await self.player.pause()
+        task = asyncio.create_task(progress())
+        try:
+            try:
+                slot = await asyncio.wait_for(update.stage(info["latest"]), 100)
+            except ValueError:
+                raise
+            except Exception:
+                raise ValueError("firmware download failed, previous version kept")
+        finally:
+            task.cancel()
+        # The browser must acknowledge the verified image. Losing the
+        # connection before this point leaves the boot selection unchanged.
+        try:
+            await reply(writer, json.dumps(dict(staged=info["latest"])).encode())
+            kind, msg = await asyncio.wait_for(read_frame(reader), 15)
+            if kind != 1 or json.loads(msg.decode()) != {"cmd": "apply", "version": info["latest"]}:
+                raise ValueError("firmware installation canceled")
+        except BaseException:
+            import ota
+            ota.discard()
+            raise
+        slots.arm(slot)
+        try:
+            await reply(writer, b'{"rebooting":true}')
+        finally:
+            await asyncio.sleep(.35)
+            self.board.restart()
+
     async def serve(self, reader, writer):
         upgraded = False
         heartbeat = None
@@ -223,13 +294,19 @@ class Bridge:
             baud, fmt = login(msg, self.board.token)
             hello = json.loads(msg.decode())
             mode = hello.get("mode", "live")
-            if mode not in ("live", "playlist") or (mode == "playlist" and not self.player):
+            if (mode not in ("live", "playlist", "firmware") or
+                    (mode != "live" and not self.player) or (mode == "firmware" and not self.firmware)):
                 raise ValueError("unsupported session mode")
+            if slots.trial and mode != "firmware":
+                raise ValueError("new firmware is performing startup checks")
             if self.owner is not None or self.maintenance:
                 raise ValueError("bridge busy")
             self.owner = writer
-            storage = mode == "playlist"
+            storage = mode in ("playlist", "firmware")
             self.set_time(hello)
+            if mode == "firmware":
+                await self.release(reader, writer)
+                return
             if storage:
                 info = {"v": 1, "ok": True, "mode": mode, "free": self.player.capacity(),
                         "size": self.player.size(), "fault": self.player.error[:80]}
@@ -318,7 +395,11 @@ class Board:
             blob = bytearray(1024)
             size = self.nvs.get_blob("settings", blob)
             self.ssid, self.password, self.tx, self.token = json.loads(blob[:size].decode())
-        except (OSError, ValueError):
+        except OSError as exc:
+            # Only a missing key on a fresh install permits initialization.
+            # Transient NVS failures must never overwrite existing credentials.
+            if slots.trial or not exc.args or exc.args[0] not in (-0x1102, 0x1102):
+                raise
             self.ssid, self.password, self.tx = "", "", 4
             self.token = binascii.hexlify(os.urandom(16)).decode()
             self.save()
@@ -328,6 +409,10 @@ class Board:
             except OSError:
                 # The USB setup console must survive a missing or invalid network.
                 pass
+
+    def restart(self):
+        import machine
+        machine.reset()
 
     def save(self):
         data = json.dumps([self.ssid, self.password, self.tx, self.token])
@@ -396,6 +481,8 @@ async def console(board, bridge):
                     try:
                         req = json.loads(data.decode())
                         if isinstance(req, dict) and req.get("cmd") in ("reset", "setup"):
+                            if slots.trial:
+                                raise ValueError("wait for firmware startup checks")
                             if bridge.owner is not None:
                                 raise ValueError("disconnect display before setup")
                             bridge.maintenance = True
@@ -421,8 +508,31 @@ async def console(board, bridge):
         await asyncio.sleep_ms(10)
 
 
+async def startup(board, saved):
+    # Only a trial needs a network to boot. A confirmed show always starts
+    # offline. The previous slot remains active until these checks pass.
+    import ota
+    if slots.trial:
+        for second in range(60):
+            await asyncio.sleep(1)
+            if saved.error:
+                break
+            if second >= 4 and board.ip() and (not saved.size(strict=True) or (saved.checked and saved.active)):
+                slots.confirm()
+                break
+        if slots.trial:
+            board.restart()
+            return
+    try:
+        ota.discard()
+    except (OSError, ValueError):
+        pass  # A stray file must not prevent the working release from running.
+
+
 async def main():
     import player
+    import ota
+    import ticker
     import clockface
     import feeds
     import httpsfeed
@@ -431,16 +541,18 @@ async def main():
     if hasattr(gc, "threshold"):
         gc.threshold(8192)
     board = Board()
-    news = feeds.Feeds(board, httpsfeed.Client(board).fetch)
+    transport = httpsfeed.Client(board)
+    news = feeds.Feeds(board, transport.fetch)
     wifi = status.Status(board)
-    saved = player.Player(board, news, wifi)
-    bridge = Bridge(board, saved, clockface)
+    saved = player.Player(board, news, wifi, reserve=ota.LIMIT + 16*4096)
+    bridge = Bridge(board, saved, clockface, ota.Update(board, transport.fetch))
     playback = asyncio.create_task(saved.run())
     ntp = asyncio.create_task(clockface.sync_ntp(board))
     updates = asyncio.create_task(news.run())
     button = asyncio.create_task(wifi.monitor())
     site = await asyncio.start_server(webpage, "0.0.0.0", 80, backlog=2)
     endpoint = await asyncio.start_server(bridge.serve, "0.0.0.0", 81, backlog=2)
+    await startup(board, saved)
     await console(board, bridge)
 
 

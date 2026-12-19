@@ -73,7 +73,7 @@ def _metadata(raw):
             raise ValueError("invalid playlist settings")
     queue = config.get("queue")
     if (not isinstance(queue, list) or not queue or
-            any(type(i) is not int or not 0 <= i <= 56 for i in queue)):
+            any(type(i) is not int or not 0 <= i <= 60 or i == 57 for i in queue)):
         raise ValueError("invalid scene list")
     return config
 
@@ -111,7 +111,7 @@ class _Check:
                     break
                 scene = data[pos + 4]
                 if count == MARK:
-                    if scene > 56 or delay:
+                    if scene > 60 or scene == 57 or delay:
                         raise ValueError("invalid scene marker")
                 else:
                     allowed = (9, 10) if count == FEED else (5, 56)
@@ -150,7 +150,8 @@ def _brightness(config, scene):
 
 class Player:
     """One task owns UART1 until a live client waits for pause() to finish."""
-    def __init__(self, board, feeds=None, status=None):
+    def __init__(self, board, feeds=None, status=None, reserve=0):
+        self.reserve = reserve
         self.board = board
         self.feeds = feeds
         self.status = status
@@ -162,17 +163,22 @@ class Player:
         self.abort()  # Discard any unfinished transaction left by a power cut.
         self.checked = False
 
-    def size(self):
+    def size(self, strict=False):
         try:
-            return max(0, os.stat(FILE)[6] - 4)  # Local CRC trailer is private.
-        except OSError:
+            size = os.stat(FILE)[6] - 4  # Local CRC trailer is private.
+            if strict and size <= 0:
+                raise ValueError("truncated show")
+            return max(0, size)
+        except OSError as exc:
+            if strict and exc.args[0] != 2:
+                raise
             return 0
 
     def capacity(self):
         fs = os.statvfs(".")
         # Leave 16 erase blocks for metadata, CTZ pointers and other writes.
         # Never count the active file as reusable before a successful commit.
-        return max(0, (fs[4] - 16) * fs[1] - 4)
+        return max(0, (fs[4] - 16) * fs[1] - self.reserve - 4)
 
     def header(self):
         if not self.size():

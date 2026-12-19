@@ -40,6 +40,11 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 @media(max-width:510px){#displaySetup .config{grid-template-columns:1fr 1fr}#install{margin:0}}
 #badge{text-decoration:none}#badge:hover{border-color:#89eed7;color:#89eed7}
 #displaySetup{scroll-margin:16px}
+#firmwareTools{border:1px solid #344448;border-radius:10px;margin:12px 0 0;padding:10px 14px;background:#101b20}
+#firmwareTools section{gap:10px;margin:10px 0}
+#fwProgress{width:100%;accent-color:#89eed7}
+#fwNote{font:13px/1.5 monospace;color:#95ffdf}
+#fwInstall{color:#102724;background:#89eed7;font-weight:600}
 #displaySetup .config.rom{grid-template-columns:2fr repeat(4,1fr)}
 @media(max-width:900px){#displaySetup .config.rom{grid-template-columns:repeat(4,minmax(0,1fr))}#displaySetup .config.rom label:first-child{grid-column:1/-1}}
 @media(max-width:510px){#displaySetup .config.rom{grid-template-columns:1fr 1fr}}
@@ -53,7 +58,7 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 #showProgress{width:100%;height:9px;accent-color:#89eed7}
 #displaySetup #shareQueue{width:auto;margin:0 4px 0 0}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.2</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>3.3</small></h1></div><a id="badge" href="#displaySetup" class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</a></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
@@ -71,7 +76,7 @@ DISPLAY READY</textarea></label></div>
 <label><span id="speedVal"></span><bdi id="speedLabel">Speed</bdi><input id="tempo" type="range" min="25" max="250" step="5"></label>
 <label><span id="limitVal"></span>Brightness cap<input id="limit" type="range" min="1" max="8"></label>
 <label><span id="lengthVal"></span>Playlist time<input id="length" type="range" min="0" max="60" step="1"></label>
-<label id="depthLabel"><span id="depthVal"></span>Perspective<input id="depth" type="range" min="0" max="175" step="5"></label>
+<label id="depthLabel"><span id="depthVal"></span><bdi id="depthName">Perspective</bdi><input id="depth" type="range" min="0" max="175" step="5"></label>
 <button id="resetTune" title="Restore defaults for this scene">Reset scene</button>
 </div>
 </div>
@@ -100,7 +105,7 @@ DISPLAY READY</textarea></label></div>
 <a id="install" href="https://macsboost.github.io/phosphor/install.html" target="_blank" rel="noopener noreferrer">Program ESP32 ↗</a>
 </section>
 <div id="remoteHelp" hidden>
-<p>On the same trusted Wi-Fi, open the controller served by your ESP32. Your display settings will carry over. For on-board live feeds and Wi-Fi status, install bridge 1.2 or newer, then save the show on the device page.</p>
+<p>On the same trusted Wi-Fi, open the controller served by your ESP32. Your display settings will carry over. Firmware 1.3 and newer can update over Wi-Fi from the device page. On an older board, use <a href="https://macsboost.github.io/phosphor/install.html?upgrade" target="_blank" rel="noopener noreferrer">Upgrade over USB and keep settings ↗</a> once. A full install erases the board.</p>
 <label><input type="checkbox" id="shareQueue"> Also transfer playlist, messages, settings and feed locations</label>
 <section><input type="text" id="deviceIP" aria-label="ESP32 LAN address" placeholder="192.168.1.42" spellcheck="false"><button id="openDevice">Open controller ↗</button></section>
 </div>
@@ -114,6 +119,12 @@ DISPLAY READY</textarea></label></div>
 <progress id="showProgress" max="1" hidden></progress>
 <p id="showNote" role="status">With Live feeds on, the ESP32 checks weather every 10 min and news every 5 min over Wi-Fi. Location and messages are stored on the board. Audio and aircraft use demo data. Long shows may use a lower frame rate.</p>
 </div>
+<details id="firmwareTools" hidden><summary>Wi-Fi firmware update</summary>
+<p>Keep Wi-Fi, the saved playlist and animation settings. The ESP32 downloads Phosphor from GitHub over HTTPS. Use a trusted network with internet access and leave power connected during the restart.</p>
+<section><button id="fwCheck">Check for updates</button><button id="fwInstall" hidden>Install</button><button id="fwReload" hidden>Reload controller</button></section>
+<progress id="fwProgress" max="1" hidden></progress>
+<p id="fwNote" role="status">Enter the device token above. You can check while the saved show plays.</p>
+</details>
 </details>
 <details><summary>Playlist &amp; display</summary>
 <p>Play this group replaces this selection. All scenes excludes Dot test and Text board. Animated transitions play before selected Originals. Choose scenes in rotation. Dot test stays manual. Click any scene to start its timer again.</p>
@@ -296,19 +307,22 @@ const shows=[
  ['Swing Doors','Two halves of the word fold back from a central hinge.'],
  ['Ripple','A rolling twist carries the letters between rows in a wave.'],
  ['Vortex','The letters spiral out from the center, then settle into place.'],
- ['Flip Clock','Local 24-hour time. Changing digits fold down at the center seam. Cascade flips them one at a time, starting with seconds.']
+ ['Flip Clock','Local 24-hour time. Changing digits fold down at the center seam. Cascade flips them one at a time, starting with seconds.'],
+ ['Text board','Enter one line per row. This manual scene follows the selected display layout.'],
+ ['Nuclear Orbit','Three electrons sweep around a radiation trefoil on tilted paths.'],
+ ['Depth Bounce','A spinning ball rebounds off the floor, side walls and far wall of a perspective court.'],
+ ['Dolphin','A dolphin beats its flukes, banks at each end and swims back through deeper water.']
 ];
 const categories=[
  ['Originals',[0,1,2,3,4,5,56,6,7,8,9,10]],
- ['Premiere',[11,12,13,14,15,16,17,18,19,20]],
- ['3D',[11,12,13,14,16,17,21,22,23,24,36,39,40]],
- ['Characters',[15,19,25,26,27,28,29,30,31,32,33,34]],
- ['Effects',[18,20,35,36,37,38,39,40,41,42]],
+ ['Premiere',[11,12,13,14,15,16,17,18,19,20,58,59,60]],
+ ['3D',[11,12,13,14,16,17,21,22,23,24,36,39,40,58,59,60]],
+ ['Characters',[15,19,25,26,27,28,29,30,31,32,33,34,60]],
+ ['Effects',[18,20,35,36,37,38,39,40,41,42,58,59]],
  ['Interludes',[43,44,45,46,47,48,49,50]],
  ['MACSBOOST',[24,51,52,53,54,55]]
 ];
 for(const [name,note] of shows){names.push(name);notes.push(note)}
-names.push('Text board');notes.push('Enter one line per row. This manual scene follows the selected display layout.');
 categories[0][1].push(57);
 let pointer={x:0,y:0,at:-1e6},activeAt=performance.now(),surprise=-1e6,category=1;
 const tau=2*Math.PI,{sin,cos,abs,min,max,floor,round,hypot}=Math;
@@ -393,6 +407,78 @@ function verticalSign(t,front,rear,p,text){
   }
  }
 }
+// The trefoil fits into four masks across the row seam. Project electrons
+// on three inclined paths, hiding the back half as it passes the nucleus.
+function nuclearOrbit(t,p,line,depth){
+ const cx=47,cy=6.5;
+ for(let y=0;y<14;y++)for(let x=-7;x<=7;x++){
+  const v=y-cy,d=x*x+v*v;
+  const blade=v>0?abs(x)<=.44*v:abs(x)>=-v/Math.sqrt(3);
+  if(d<2.8||d>=8.1&&d<=48&&blade)p(cx+x,y)
+ }
+ for(let k=0;k<3;k++){
+  const a=t*1.62+k*tau/3,z=sin(a),q=1/(1-.16*depth*z);
+  const x=cx+42*cos(a)*q,y=cy+(2.7*z+3.9*cos(a)*(k-1))*q;
+  if(z<0&&abs(x-cx)<8)continue;
+  const dir=z<0?1:-1,r=z>.3?.85:.45;
+  line(x-dir*abs(z)*4,y,x,y);
+  if(z>0){p(x-dir,y+r);p(x-dir,y-r)}
+ }
+}
+// Perspective projects the same world-space radius, height and shadow.
+// The vertical flight is ballistic. Independent wall reflections change
+// the near and far landing positions on each trip down the court.
+function depthBounce(t,p,line,text,depth){
+ const triangle=u=>1-abs(2*frac(u)-1),phase=frac(t/.88),alt=4*phase*(1-phase);
+ const z=triangle(.16*t+.06),scale=1/(1+1.55*depth*z);
+ const x=49.5+43*(2*triangle(.21*t+.18)-1)*scale;
+ const ground=3.1+9.3*scale,impact=clamp(1-alt*5)**2;
+ const radius=4.2*scale,rx=radius*(1+.14*impact),ry=radius*(1-.22*impact);
+ const y=ground-ry-3.87*alt*scale;
+ for(const i of [0,1,4,7,12,15,18,19])text(i,0,'_');
+ for(const i of [0,3,6,9,10,13,16,19])text(i,1,'.');
+ const shadow=radius*(1-.5*alt);
+ line(x-shadow,ground,x+shadow,ground);
+ for(let j=0;j<14;j++)for(let i=floor(x-rx);i<=x+rx;i++){
+  const u=(i-x)/rx,v=(j-y)/ry,d=u*u+v*v;
+  if(d>1.04)continue;
+  const w=Math.sqrt(max(0,1-d)),seam=u*cos(4*t)+w*sin(4*t)+v*.25;
+  if(radius<2.7||d>.58||abs(seam)>.19)p(i,j)
+ }
+}
+// Hand-shaped cross sections, from the flukes through the rostrum. The tail
+// drives a travelling wave up the spine. The fin follows with a short lag.
+const dolphinProfile=[
+ [0,-3,2],[2,-2,1],[4,-.4,.7],[7,-.4,1],[11,-1.5,1.5],[14,-2,1.5],[15,-6,2],[19,-3,2],
+ [22,-3.8,2.1],[25,-4.1,2],[27,-3.6,1.5],[29,-1,.8],[33,-1,.1]
+];
+function dolphin(t,p,line,text,depth){
+ const a=t*.62,swim=t*5.4,dx=cos(a),x=49.5+31.7*sin(a),y=8.12+.26*cos(swim);
+ const size=1-.14*depth*(1-dx),yaw=dx/hypot(dx,.25*sin(a)),span=size*yaw;
+ for(let n=0;n<5;n++){
+  const step=floor(t*2)+n*3,u=(11*n+3*floor(step/4)+1)%20;
+  if(abs(u*5+2-x)>19)text(u,Number(step%4<2),step%2?"'":'.')
+ }
+ if(abs(yaw)<.39){
+  for(let j=-3;j<=3;j++)line(x-(4-.2*j*j)*size,y+j*size,x+(4-.2*j*j)*size,y+j*size);
+  for(const k of [-1,1]){line(x+k*3*size,y,x+k*8*size,y+4*size);p(x+k*2*size,y-size,0)}
+  line(x,y,x,y-6*size);return
+ }
+ const X=u=>x+(u-16)*span,Y=(u,v)=>y+size*(v+clamp((16-u)/12)**2*(.75+1.66*sin(swim+u*.16)));
+ for(let k=1;k<dolphinProfile.length;k++){
+  const [a,top,bottom]=dolphinProfile[k-1],[b,h,l]=dolphinProfile[k];
+  for(let u=a;u<=b;u++){
+   const f=(u-a)/(b-a);
+   line(X(u),Y(u,top+(h-top)*f),X(u),Y(u,bottom+(l-bottom)*f))
+  }
+ }
+ const spread=clamp((.71-abs(yaw))/.32);
+ if(spread)for(const k of [-1,1])line(x,y,x+k*8*size*spread,y+4*size*spread);
+ const end=16+1.5*cos(swim-.5);
+ for(let i=18;i<=21;i++)line(X(i),Y(i,1),X(end),Y(end,4.65+.85*sin(swim-.5)));
+ p(X(26),Y(26,-2.8),0);
+ if(abs(span)>.65)line(X(27),Y(27,0),X(31),Y(31,0),0)
+}
 function renderShow(id,t,pix,cells){
  const energy=soundLevels(t),bass=(energy[0]+energy[1]+energy[2])/3,vol=energy.reduce((a,b)=>a+b,0)/20;
  const now=offlineStamp??performance.now(),age=(now-activeAt)/1000,beat=sin(t*7),cx=49.5,cy=6.5;
@@ -442,7 +528,10 @@ function renderShow(id,t,pix,cells){
  }
  const weather=feeds[9],news=feeds[10],headline=news.items?.[news.index%news.items.length]||clean($('msg').value)||'PHOS ON AIR';
  const wx=weather.items?.[0]||'WEATHER',temp=weather.badge||'TEMP';
- if(id===11){
+ if(id===58)nuclearOrbit(t,p,line,option(id,'depth')/100);
+ else if(id===59)depthBounce(t,p,line,text,option(id,'depth')/100);
+ else if(id===60)dolphin(t,p,line,text,option(id,'depth')/100);
+ else if(id===11){
   for(let i=0;i<64;i++){
    const a=i*2.399,z=1-frac(t*.48+rand(i)),r=1/(z+.05)-.94;
    const x=50+cos(a)*8*r,y=6.5+sin(a)*1.25*r;
@@ -809,8 +898,8 @@ function syncTune(id){
  syncFlip(id);
  tuneId=id;
  const logo=logoIds.includes(id);
- const editable=logo||id===41;
- $('boardTools').hidden=id!==57;$('tune').hidden=id===4||id===57;$('tune').className=logo?'word logo':editable?'word':'';
+ const editable=logo||id===41,depth=logo||id>=58;
+ $('boardTools').hidden=id!==57;$('tune').hidden=id===4||id===57;$('tune').className=logo?'word logo':editable?'word':depth?'logo':'';
  $('wordTools').hidden=!editable;
  $('applyWord').hidden=!logo;
  $('firstLabel').textContent=logo?'Line 1':'Text';
@@ -818,7 +907,8 @@ function syncTune(id){
  if(logo)showWord(secondFor(id),'second');
  clearFeedback();
  if(editable)showWord(wordFor(id));
- $('depthLabel').hidden=!logo;
+ $('depthLabel').hidden=!depth;
+ $('depthName').textContent=id===58?'Orbit depth':id===59?'Court depth':id===60?'Swim depth':'Perspective';
  $('speedLabel').textContent=id===56?'Flip speed':id===5?'Digit roll':id===6?'Demo speed':'Speed';
  $('tempo').min=id===5?100:id===56?60:25;
  for(const k of Object.keys(defaults))$(k).value=option(id,k);
@@ -850,7 +940,7 @@ function choose(i){
 categories.forEach(([name],j)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>showGroup(j);$('categories').append(b)});
 names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.style.order=i===56?5:i;b.onclick=()=>{choose(i);paused=false;$('pause').textContent='Pause';if(!checks.get(i)?.checked)$('auto').checked=false};$('modes').append(b)});
 showGroup(1);choose(12);
-const order=[5,9,10,6,7,8,0,1,2,3,...shows.map((_,i)=>11+i)],checks=new Map();
+const order=[5,9,10,6,7,8,0,1,2,3,...shows.map((_,i)=>11+i).filter(i=>i!==57)],checks=new Map();
 function playGroup(all){
  const ids=all?order:categories[category][1].filter(i=>i!==4&&i!==57);
  for(const [i,b] of checks)b.checked=ids.includes(i);
@@ -1391,8 +1481,8 @@ function scene(m,t,now,fullPixels=false){
  if(m>=11){
   renderShow(m,t,pixels,cells);
   if(fullPixels)return {pixels,cells};
-  const reduced=fitFrame(pixels,cells,m);
-  return {pixels,cells,reduced,packId:m,budget:8}
+  const budget=m>=58?9:8,reduced=fitFrame(pixels,cells,m,budget);
+  return {pixels,cells,reduced,packId:m,budget}
  }
  if(m===0){
  let tri=x=>1-Math.abs(x%2-1),x=6+87*tri(t*.48),y=1+11*tri(t*1.37+.2);
@@ -1565,10 +1655,11 @@ function initOutput(){
   $('audioState').textContent='Demo audio only. Live browser capture needs a secure context.'
  }
  if(!navigator.geolocation)$('locate').disabled=true;
- let s={},imported;
+ let s={},imported,resume;
  try{s=JSON.parse(localStorage.getItem('phosphorOutput'))||{}}catch{}
  if(onBridge){
   const fragment=new URLSearchParams(location.hash.slice(1));
+  resume=history.state?.resume;
   history.replaceState(null,'',location.pathname);
   imported=fragment.get('show');
   const token=fragment.get('token');
@@ -1579,7 +1670,7 @@ function initOutput(){
  $('profile').value=['A','B'].includes(s.profile)?s.profile:'';
  $('rowOrder').value=s.rowOrder==='reverse'?'reverse':'normal';
  $('route').value=onBridge?'bridge':'usb';
- configureDisplay(s);routeChange();initStandalone(imported);
+ configureDisplay(s);routeChange();initStandalone(imported,resume);
  $('family').onchange=()=>configureDisplay();
  for(const id of ['geometry','baud','profile','framing','rowOrder'])$(id).onchange=applyDisplay;
  $('customGlyphs').onchange=applyDisplay;
@@ -1811,7 +1902,7 @@ async function transmit(out){
 $('sync').onclick=reset;$('pause').onclick=()=>{$('pause').textContent=(paused=!paused)?'Resume':'Pause'};
 // VFD/IP v1 • one acknowledged binary message in flight. Losing a reply
 // invalidates the glyph shadow, so a new session always sends a full frame.
-function bridgePort(url,token,rate,format,closed){
+function bridgePort(url,token,rate,format,closed,download){
  if(!/^[0-9a-f]{32}$/i.test(token))throw Error('Enter the 32-character device token from USB setup.');
  const ws=new WebSocket(url);ws.binaryType="arraybuffer";
  let pending,dead=false,ready=false,showingWifi=false,live=false,watchdog;
@@ -1842,6 +1933,7 @@ function bridgePort(url,token,rate,format,closed){
   try{
    const msg=e.data instanceof ArrayBuffer?e.data:JSON.parse(e.data);
    if(msg.error)throw Error(String(msg.error));
+   if(download&&msg.event==='download'&&Number.isInteger(msg.received)){download(msg.received);return}
    if(live&&msg.event==='wifi'){showWifi();return}
    if(showingWifi&&msg.event==='resume'){
     clearTimeout(watchdog);showingWifi=false;reset();redraw=true;
@@ -1858,7 +1950,12 @@ function bridgePort(url,token,rate,format,closed){
    const info=await exchange(JSON.stringify(hello),m=>m.v===1&&m.ok===true&&m.mode==='playlist'&&Number.isInteger(m.free)&&m.free>=0,10000);
    ready=true;return info
   },
-  command(data,accept){return exchange(data instanceof Uint8Array?data:JSON.stringify(data),accept,20000)},
+  async firmware(timeout=10000){
+   const hello={v:1,baud:rate,format,token,mode:'firmware',epoch:floor(Date.now()/1000)};
+   const info=await exchange(JSON.stringify(hello),m=>m.v===1&&m.ok===true&&m.mode==='firmware'&&typeof m.current==='string'&&typeof m.trial==='boolean'&&Number.isInteger(m.size),timeout);
+   ready=true;return info
+  },
+  command(data,accept,timeout=20000){return exchange(data instanceof Uint8Array?data:JSON.stringify(data),accept,timeout)},
   async open(){
    const hello={v:1,baud:rate,format,token,epoch:floor(Date.now()/1000)};
    if(onBridge)hello.wifi={output:displayPrefs(),prefs:{wifiButton:$('wifiButton').checked,customGlyphs:$('customGlyphs').checked,cursor:$('cursor').checked}};
@@ -2015,9 +2112,9 @@ function snapshot(){
  return {v:1,deviceFeeds:values.online,independentClips:true,baud,format:framing,timezone:-new Date().getTimezoneOffset(),epoch:Math.floor(Date.now()/1000),
   output:displayPrefs(),prefs:values,settings:JSON.parse(JSON.stringify(settings)),queue:order.filter(i=>checks.get(i).checked)}
 }
-function restoreShow(s){
+function restoreShow(s,allowEmpty=false){
  if(!s||s.v!==1||!s.output||!s.prefs||!s.settings||!Array.isArray(s.queue)||
-    !s.queue.length||s.queue.some(i=>!order.includes(i))||!families.some(f=>f.id===s.output.family))
+    (!allowEmpty&&!s.queue.length)||s.queue.some(i=>!order.includes(i))||!families.some(f=>f.id===s.output.family))
   throw Error('This playlist is not compatible with this controller.');
  const cleanSettings={};
  for(const id of order){
@@ -2042,7 +2139,7 @@ function restoreShow(s){
  $('profile').value=['A','B'].includes(s.output.profile)?s.output.profile:'';
  $('rowOrder').value=s.output.rowOrder==='reverse'?'reverse':'normal';
  configureDisplay(s.output);invalidate(9);invalidate(10);saveTune();saveFeeds();remember();
- $('auto').checked=false;choose(s.queue[0]);redraw=true
+ $('auto').checked=false;if(s.queue.length)choose(s.queue[0]);redraw=true
 }
 const kb=bytes=>Math.ceil(bytes/1024)+' KiB';
 function crc32(data){
@@ -2125,7 +2222,7 @@ async function manageShow(action){
  if(action==='clear'&&!confirm('Erase the saved playlist and stop automatic playback? Wi-Fi settings will stay on the board.'))return;
  if(action==='load'&&!confirm('Replace this browser’s playlist, display and animation settings with the saved copy?'))return;
  managing=true;cancelShow=false;
- const actions=['saveShow','loadShow','clearShow','checkShow','wifiShow','link'];
+ const actions=controllerActions;
  for(const id of actions)$(id).disabled=true;
  $('cancelShow').hidden=action!=='save';
  try{
@@ -2174,10 +2271,82 @@ async function manageShow(action){
   for(const id of actions)$(id).disabled=false
  }
 }
-function initStandalone(imported){
+const controllerActions=['saveShow','loadShow','clearShow','checkShow','wifiShow','link','fwCheck','fwInstall','fwReload'];
+let offeredFirmware=null;
+async function manageFirmware(install){
+ if(managing||$('link').disabled)return;
+ const note=s=>$('fwNote').textContent=s,progress=$('fwProgress');
+ if(port){note('Stop live output before checking or updating the firmware.');return}
+ const target=install&&offeredFirmware;
+ if(install&&(!target||!confirm('Install Phosphor '+target.latest+' and restart the ESP32? Playback will pause. Your Wi-Fi, saved playlist and animation settings will stay on the board.')))return;
+ const token=$('pair').value.trim().toLowerCase();
+ const connect=()=>bridgePort('ws://'+location.hostname+':81/',token,baud,framing,()=>{},received=>{
+  if(!target)return;
+  progress.hidden=false;progress.max=target.bytes;progress.value=received;
+  note('Downloading '+target.latest+' · '+kb(received)+' of '+kb(target.bytes)+' · keep power connected.')
+ });
+ let session;
+ managing=true;offeredFirmware=null;$('fwInstall').hidden=true;
+ for(const id of controllerActions)$(id).disabled=true;
+ lockOutput(true);
+ try{
+  note('Connecting to the ESP32…');
+  session=connect();
+  const initial=await session.firmware();
+  if(initial.trial)throw Error('Startup checks are in progress. Try again in a minute.');
+  note('Installed '+initial.current+' · checking for a verified release…');
+  if(!target){
+   const result=await session.command({cmd:'check'},m=>typeof m.available==='boolean'&&typeof m.latest==='string',95000);
+   if(!result.available){note('Phosphor '+initial.current+' is up to date.');return}
+   offeredFirmware=result;
+   $('fwInstall').textContent='Install '+result.latest;$('fwInstall').hidden=false;
+   note('Installed '+initial.current+' · '+result.latest+' available ('+kb(result.bytes)+').');return
+  }
+  const version=target.latest;
+  await session.command({cmd:'install',version},m=>m.staged===version,200000);
+  progress.hidden=true;note('Download verified. Restarting the ESP32…');
+  // Reset may close the socket before the acknowledgement reaches this tab.
+  try{await session.command({cmd:'apply',version},m=>m.rebooting===true,6000)}catch{}
+  await session.close();session=null;
+  const start=Date.now();
+  while(Date.now()-start<90000){
+   await new Promise(resolve=>setTimeout(resolve,2000));
+   note('Waiting for the ESP32 to rejoin Wi-Fi and verify playback…');
+   let state;
+   try{session=connect();state=await session.firmware(3500)}
+   catch{continue}
+   finally{await session?.close();session=null}
+   if(state.trial)continue;
+   if(state.current===version){
+    if(state.size!==initial.size)throw Error('Installed '+version+' but the saved show size changed. Check Storage before saving again.');
+    note('Installed '+version+' · Wi-Fi reconnected. '+(state.size?'Saved show and settings verified.':'No show was stored.')+' Reload to use the updated controls.');
+    $('fwReload').hidden=false;return
+   }
+   if(Date.now()-start>10000)throw Error('Update did not take effect. The ESP32 is running '+state.current+'. Your previous show was kept.')
+  }
+  note('Could not confirm the restart. Check the IP on the VFD or in USB setup, then reopen the controller and check the version.')
+ }catch(e){note('Firmware · '+e.message)}
+ finally{
+  await session?.close();progress.hidden=true;managing=false;lockOutput(false);
+  for(const id of controllerActions)$(id).disabled=false
+ }
+}
+function initStandalone(imported,resume){
  $('autoplay').hidden=!onBridge;
  if(!onBridge)return;
  $('link').textContent='Go live';
+ $('install').hidden=true;
+ $('firmwareTools').hidden=false;
+ $('fwCheck').onclick=()=>manageFirmware(false);
+ $('fwInstall').onclick=()=>manageFirmware(true);
+ $('fwReload').onclick=()=>{
+  // Pass unsaved browser edits across this one reload, then clear the state.
+  history.replaceState({resume:snapshot()},'',location.pathname+'#token='+encodeURIComponent($('pair').value.trim()));
+  location.reload()
+ };
+ if(resume){
+  try{restoreShow(resume,true)}catch{showNotice('Use Load settings to restore the saved show.')}
+ }
  for(const action of ['save','load','clear','check','wifi'])$(action+'Show').onclick=()=>manageShow(action);
  $('cancelShow').onclick=()=>{cancelShow=true;storageSession?.close()};
  if(imported){

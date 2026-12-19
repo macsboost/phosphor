@@ -5,6 +5,8 @@ import time
 
 micropython.kbd_intr(-1)
 try:
+    import slots
+    slots.select()
     import phosphor
     phosphor.run()
 except Exception:

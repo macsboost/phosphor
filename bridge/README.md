@@ -1,23 +1,45 @@
-# Phosphor ESP32 bridge 1.2.0
+# Phosphor ESP32 bridge 1.3.0
 
 The ESP32 serves the Phosphor controller and drives the VFD on UART1. Use a browser to edit a [power-up playlist](../README.md#play-automatically-on-power-up) or take live control. After saving, the ESP32 loops the show from flash and fetches weather and headlines over Wi-Fi. Ordinary animation continues offline.
 
 ## Upgrading a saved show
 
-**Flashing erases the show, Wi-Fi settings and pairing token.** If you have a show on bridge 1.1.0, take these steps first.
+**Use Keep settings or the device's Wi-Fi updater for an existing board. Fresh install erases Wi-Fi settings, the pairing token and the show.** Before updating, finish or record any unsaved edits. Keep a separate copy of important messages, display settings and feed coordinates. An update preserves the show already on the board.
 
-1. Open the current device controller, enter its token and select **Load settings**. Keep that tab open for reference. Record your display profile, pin, playlist, messages and feed coordinates. Save any other files you need from the board separately.
-2. Install the new image and repeat USB setup. Use **Open controller** to open the updated editor in a new tab with the new token. Verify the page says **Phosphor 3.2**. Reload if an older copy appears.
-3. The same browser at the same IP may restore many preferences. If the IP has changed, copy your choices from the original tab. Check the coordinates even if other controls look right. Browser location fields reset on reload.
-4. Check **Weather** and **News** as desired in **Playlist & display**, enable **Live feeds**, and choose your Wi-Fi status options. Click **Save to ESP32** in the new tab so the board receives live ticker instructions. The original 3.1 editor generates recorded tickers.
+### First upgrade from bridge 1.0.0, 1.1.0 or 1.2.0
+
+The original releases need one USB upgrade to add the Wi-Fi updater. Use a desktop computer with internet access and Chrome or Edge.
+
+1. Open [Keep settings](https://macsboost.github.io/phosphor/install.html?upgrade), close other serial apps and attach the ESP32 with a USB data cable. Select **Check ESP32**. The browser reads the board, checks that the installed software and partition layout match the supported releases, and prepares the replacement filesystem in memory. Check the chip, version and saved show size on screen. Bridge 1.0.0 has no saved shows.
+2. Choose **Save recovery file**. Store the `.pbu` file privately on your computer. If asked, select the downloaded file again so the installer can verify it. The file is specific to that board. It can contain messages and feed locations. Wi-Fi credentials, the TX pin and pairing token stay in a separate settings partition.
+3. Select **Install upgrade** and keep the board connected and powered through readback verification. This can take several minutes. The installer writes only the 2 MiB filesystem and checks that the settings partition is unchanged. It carries over the saved playlist byte for byte.
+4. Once verified, tap RESET if needed. Reopen the ESP32's controller and check the version and playback. [Configure Wi-Fi](https://macsboost.github.io/phosphor/install.html?setup) can read the address and token over USB without changing either. Keep your recovery file.
+
+If the write was interrupted, reconnect the **same board** in bootloader mode. On **Keep settings**, expand **Recover an interrupted upgrade**, supply its original `.pbu`, select **Check for recovery**, then **Recover from backup**. This installs the published application and replaces any current playlist with the backed-up one. The recovery file covers the earlier USB migration only. It cannot restore Wi-Fi credentials or later edits. See [migration details](../upgrade/README.md) for checks on incompatible or damaged filesystems.
+
+### Wi-Fi updates from bridge 1.3.0 onward
+
+1. Open the controller at your ESP32's address on a trusted private LAN. Enter the pairing token if needed and disconnect live control. Keep the board powered and connected to Wi-Fi. It needs DNS, an accurate clock and outbound HTTPS access to `macsboost.github.io`.
+2. Under **Display & connection → Wi-Fi firmware update**, select **Check for updates**. Check the installed and offered versions. Only a newer compatible release can be installed.
+3. Click **Install** with the offered version number and confirm. Leave the tab open while the board downloads, verifies and restarts. Playback pauses during installation. When the controller verifies the new version, select **Reload controller** to open it.
+
+The ESP32 downloads the application, embedded controller and trust roots directly from the project's GitHub Pages release. The MicroPython runtime, bootloader, partition table, boot selector, settings partition and saved show stay in place. The updater checks the package length and SHA-256, then reads back the files in a separate application directory before starting a trial boot.
+
+The trial needs a Wi-Fi address and, if there is a show, successful playback startup within 60 seconds. A failed trial or a reset before confirmation returns to the previous version. Confirmed versions can boot offline. If the browser loses contact, allow time for a restart, check the IP address and reopen the controller to verify the installed version. Check **Storage** for playback errors before retrying.
+
+### Space and playlist compatibility
+
+An unusually large older show can leave too little room for USB migration, a later Wi-Fi update or a replacement show. If the space check fails, the existing show stays in place. Use **Load settings**, record the original selections and shorten the playlist or reduce the frame limit. Save the smaller version and retry. If the old and new shows cannot fit together, **Clear saved show** is destructive. Only use it if you can recreate the show from your own copy.
+
+The saved sequence keeps its original scenes and settings. To add [Nuclear Orbit, Depth Bounce or Dolphin](../README.md#new-in-33), use **Load settings**, check the new scenes in **Playlist & display**, then **Save to ESP32**. For a show from 1.1.0, enable **Live feeds** and save again in the updated controller to replace recorded weather and news with live tickers.
 
 ## Installation
 
 1. Pick a supported board with at least 4 MiB of standard SPI flash. The images use the [generic ESP32-C3](https://micropython.org/download/ESP32_GENERIC_C3/) runtime for revision 0.3 or newer or the [generic ESP32-S3](https://micropython.org/download/ESP32_GENERIC_S3/) runtime. They use no external PSRAM. Check the module markings and avoid octal flash, secure-boot or flash-encrypted boards for these images.
-2. Use a USB data cable and open [the installer](https://macsboost.github.io/phosphor/install.html) in desktop Chrome or Edge. [Keep a copy of your settings](#upgrading-a-saved-show) before flashing. Close other serial programs. If the bootloader cannot connect, hold BOOT, tap RESET or EN, then release BOOT and retry the installer.
+2. For a new board, use a USB data cable and open [Fresh install](https://macsboost.github.io/phosphor/install.html) in desktop Chrome or Edge. Back up any existing files first. For a board already running Phosphor, [follow the upgrade steps](#upgrading-a-saved-show). Close other serial programs. If the bootloader cannot connect, hold BOOT, tap RESET or EN, then release BOOT and retry the installer.
 3. After flashing, restart the board and reconnect in the USB setup step. Native USB can reappear under a different port name. Choose a secured 2.4 GHz Wi-Fi network, enter its credentials and select the TX pin. Leave the board powered while it joins. The address comes from DHCP and may change after a reboot. A DHCP reservation can keep it stable.
 4. Open the returned address in a browser on the same trusted network. Use the pairing token from USB setup and select the matching profile, layout, baud and serial framing. The server accepts a single controller at a time. Start with a short text message. A successful ACK confirms UART transmission only.
-5. Select **Save to ESP32** to enable automatic playback. Once saved, the board needs power and its display connection to play. Reconnect over USB to find its IP, rotate the pairing token by resetting configuration, or change networks. Reflash to update the embedded copy of Phosphor.
+5. Select **Save to ESP32** to enable automatic playback. Once saved, the board needs power and its display connection to play. Reconnect over USB to read the IP and token or change networks. Resetting the bridge configuration also removes the saved show.
 
 The controller uses plain HTTP and the [VFD/IP v1](../PROTOCOL.md) endpoint uses plain WebSocket. The token and display data can be observed on the network. Use an isolated, trusted LAN and never expose ports 80 or 81 to the internet. Outbound HTTPS feed requests need no port forwarding. Browser features that require HTTPS, such as microphone or Web Serial access, may be unavailable from the board's HTTP page. Network credentials and the token are stored in unencrypted flash. Treat the board and both setup interfaces as trusted.
 
@@ -27,7 +49,7 @@ The first successful save enables power-up playback. The player streams one reco
 
 Time sync uses the browser timestamp on authenticated login and periodically polls Cloudflare NTP while online. Daytime brightness applies until the time is known. The board stores the UTC offset at save time. Save again when the offset changes, such as after a daylight saving change.
 
-The filesystem is 2 MiB on both images. The controller reports space after reserving the active show, system files and 16 spare flash blocks. A canceled or interrupted upload leaves the old show available. At boot the player discards unfinished uploads, checks the saved CRC and reinitializes the display. Use **Storage** to check for a playback error. If a show is damaged, save again or clear it. **Go live** pauses standalone playback and the show restarts when the live connection ends. A lost connection may take up to the session timeout to detect.
+The filesystem is 2 MiB on both images. The controller reports the budget for a replacement show after allowing for the active show, system files, 16 spare flash blocks and 256 KiB for future updates. A canceled or interrupted playlist upload leaves the old show available. At boot the player discards unfinished uploads, checks the saved CRC and reinitializes the display. Use **Storage** to check for a playback error. **Go live** pauses standalone playback and the show restarts when the live connection ends. A lost connection may take up to the session timeout to detect.
 
 ## Wi-Fi status and the BOOT button
 
@@ -105,7 +127,7 @@ An error has an `error` field. Sending `{"cmd":"reset"}` removes the saved show 
 
 ## Rebuild and test
 
-Use Python 3.10+ with an isolated environment. From the repository root, run the following.
+Use Python 3.10+ in an isolated environment and Node.js 22.18 or newer. From the repository root, run the following.
 
 ```sh
 python -m venv .bridge-env
@@ -114,11 +136,21 @@ python -m pip install -r bridge/requirements.txt
 python -m unittest discover -s bridge
 node render.test.cjs
 node glyphs.test.cjs
+node scenes.test.cjs
 python bridge/build.py
+node migrate.test.mjs
+python upgrade/test_preserve.py
 ```
 
 The build downloads pinned MicroPython v1.26.1 binaries over HTTPS, checks each SHA-256 digest, validates both chip headers and compiles the bridge to portable MicroPython bytecode. It compresses the current Phosphor.html after enabling its embedded mode and packages selected Mozilla trust roots from [certifi](CERTIFI-LICENSE.txt). The script fixes a 2 MiB LittleFS partition at offset 0x200000 so larger boards use the same disk geometry. It remounts and compares the embedded files after writing each image. The source runtime and its [license notices](MICROPYTHON-LICENSE.txt) come from [MicroPython v1.26.1](https://github.com/micropython/micropython/tree/v1.26.1).
 
-The default output is `firmware/esp32c3.bin`, `firmware/esp32s3.bin` and `firmware/SHA256SUMS`. Each 4 MiB merged image contains a bootloader at zero, partition table at 0x8000, application at 0x10000 and the web app filesystem. Flash the matching complete image at offset zero. The build never writes to a physical device.
+The build produces two kinds of release files. It never writes to a physical device.
+
+| Files in `firmware/` | Purpose |
+| --- | --- |
+| `esp32c3.bin`, `esp32s3.bin`, `SHA256SUMS` | Each merged image contains a bootloader at zero, partition table at 0x8000, runtime at 0x10000 and the web app filesystem. Only a fresh installation writes the full 4 MiB image. The USB upgrade tool takes the new filesystem from the matching image. |
+| `update.json`, `phosphor.pfw` | The [Wi-Fi update protocol](../PROTOCOL.md#wi-fi-firmware-updates-bridge-130) uses one manifest and a portable application package for both chips. Publish both together. |
+
+The USB migration tests use simulated serial I/O and compare saved playlists in real LittleFS images. The last test reads the legacy 1.2.0 images from Git history. For a shallow clone, pass `--old /path/to/legacy` with a directory containing the original images. See [migration tests](../upgrade/README.md#test-the-checked-in-helper).
 
 The tests cover boot, checksum validation, canceled transfers, live handoff, clock frames, custom glyphs, ticker rendering, feed parsing, cache expiry and button timing. Loopback TCP connections with a simulated UART check pairing, origin restrictions, single-client ownership, masking, length limits, heartbeat, configuration validation and delayed acknowledgement until TX drains. This release has been tested in software only. Verify power-up, Wi-Fi, USB, BOOT, pin voltage levels and display behavior on your hardware.

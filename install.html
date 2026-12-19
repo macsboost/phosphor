@@ -36,6 +36,11 @@ input,select{display:block;margin-top:6px;width:100%;color:white;font-size:16px;
 input[type=file]{font-size:14px}
 .grid{display:grid;grid-template-columns:1fr 1fr 120px;gap:12px}
 #token{font-family:monospace}
+#upgradeProgress{display:block;accent-color:var(--a);width:100%;height:10px;margin-top:14px}
+#slowUsb{display:inline-block;accent-color:var(--a);width:auto}
+#summaryUpgrade{margin:10px 0}
+#upgradeReady{border-top:1px solid var(--line);padding-top:8px;margin-top:14px}
+#upgradeLink{display:block;margin-top:12px;text-decoration:none}
 [hidden]{display:none!important}
 @media(max-width:620px){.grid{grid-template-columns:1fr}nav a{padding:9px 8px}}
 </style>
@@ -44,21 +49,53 @@ input[type=file]{font-size:14px}
 <h1>ESP32 display bridge</h1>
 <p>Connect your serial VFD to a local Wi-Fi network using an ESP32-C3 or ESP32-S3.</p>
 <nav aria-label="Bridge setup">
-<a id="step1" href="./install.html">1 &nbsp; Install firmware</a>
-<a id="step2" href="./install.html?setup">2 &nbsp; Configure Wi-Fi</a>
+<a id="step3" href="./install.html?upgrade">Keep settings</a>
+<a id="step1" href="./install.html">Fresh install</a>
+<a id="step2" href="./install.html?setup">Configure Wi-Fi</a>
 </nav>
 <noscript>Enable JavaScript to use the browser installer.</noscript>
-<p id="unsupported" class="warn" hidden>Open <a href="https://macsboost.github.io/phosphor/install.html">the HTTPS installer</a> in desktop Chrome or Edge. Both steps need Web Serial.</p>
+<p id="unsupported" class="warn" hidden>Open <a href="https://macsboost.github.io/phosphor/install.html">the HTTPS installer</a> in desktop Chrome or Edge. USB setup needs Web Serial.</p>
+<section id="upgrade" class="panel" hidden>
+<h2>Upgrade an existing Phosphor board</h2>
+<p>Already on bridge 1.3 or newer? Open your device controller over Wi-Fi and use <strong>Display &amp; connection → Firmware</strong>.</p>
+<p>Bridge 1.0–1.2 needs one USB upgrade. This copies your saved show and animation settings, keeps the pairing token, and leaves the Wi-Fi partition untouched. The recovery file stays on your computer.</p>
+<div id="newUpgrade">
+<p>Close serial apps and connect your ESP32-C3 or ESP32-S3 with a USB data cable. The first step only reads the board.</p>
+<details>
+<summary>Recover an interrupted upgrade</summary>
+<p>Choose your own recovery file for this board. Recovery installs the published firmware and restores the saved show from that file. Any current playlist will be replaced.</p>
+<label>Phosphor recovery file<input type="file" id="recovery" accept=".pbu"></label>
+</details>
+<div class="actions">
+<button class="primary" disabled id="checkBoard">Check ESP32</button>
+<label><input type="checkbox" id="slowUsb"> Slower USB for unreliable cables</label>
+</div>
+</div>
+<div id="upgradeReady" hidden>
+<output id="summaryUpgrade"></output>
+<p class="warn">Keep the board powered and connected until verification finishes. Reading and writing can take several minutes.</p>
+<div class="actions">
+<button id="saveBackup">Save recovery file</button>
+<button id="writeUpgrade" class="primary" disabled>Install upgrade</button>
+<button id="cancelUpgrade">Cancel</button>
+</div>
+<label id="manualBackup" hidden>Verify your saved copy<input type="file" id="manualFile" accept=".pbu"></label>
+</div>
+<progress id="upgradeProgress" max="1" hidden></progress>
+<output id="upgradeStatus" role="status">Loading upgrade tools…</output>
+<p>Need the device address? Use <a href="./install.html?setup">Configure Wi-Fi</a> to read it over USB without re-entering your password.</p>
+</section>
 <section id="flash" class="panel" hidden>
-<h2>Program the ESP32</h2>
+<h2>Fresh install</h2>
+<a id="upgradeLink" href="./install.html?upgrade">Already running Phosphor? Upgrade and keep settings →</a>
 <p>Use an ESP32-C3 revision 0.3 or later, or an ESP32-S3 with standard non-octal flash. Both need at least 4 MB of flash. Connect the board with a USB data cable, close other serial apps and select the <strong>ESP32 USB port</strong>. ESP Web Tools matches the chip to its image.</p>
 <p class="warn">Installing replaces the first 4 MB of flash, including existing firmware, settings and saved playlists. Back up anything you need first.</p>
 <div class="actions">
-<esp-web-install-button id="installer"><button slot="activate" id="program" class="primary" disabled>Connect ESP32</button></esp-web-install-button>
+<esp-web-install-button id="installer"><button slot="activate" id="program" class="primary" disabled>Connect for fresh install</button></esp-web-install-button>
 <a href="./install.html?setup" class="button">Configure Wi-Fi →</a>
 </div>
 <output id="available" role="status"></output>
-<p>Choose <strong>Install Phosphor VFD Bridge</strong> in the dialog. When it finishes, close the dialog, reset the board and continue to Configure Wi-Fi. For live ESP32 tickers and Wi-Fi status, update older boards to bridge 1.2.0 or newer. If that version is already installed, skip directly to Configure Wi-Fi.</p>
+<p>Choose <strong>Install Phosphor VFD Bridge</strong> in the dialog. When it finishes, close the dialog, reset the board and continue to Configure Wi-Fi. For future Wi-Fi updates, open Firmware on the device controller.</p>
 <details>
 <summary>Use a local firmware build</summary>
 <p>Choose a trusted, merged Phosphor image for this chip with a bootloader at offset 0 and application at 0x10000. A local file overrides the published images for this visit.</p>
@@ -114,16 +151,22 @@ input[type=file]{font-size:14px}
 </main>
 <script type="module">
 const $=id=>document.getElementById(id);
-const setup=new URLSearchParams(location.search).has('setup');
-$(setup?'step2':'step1').setAttribute('aria-current','step');
-$(setup?'setup':'flash').hidden=false;
+const params=new URLSearchParams(location.search);
+const setup=params.has('setup'),upgrade=!setup&&params.has('upgrade');
+$(setup?'step2':upgrade?'step3':'step1').setAttribute('aria-current','step');
+$(setup?'setup':upgrade?'upgrade':'flash').hidden=false;
 function note(message,warn=false){
  const el=$(setup?'state':'available');
  el.textContent=message;
  el.classList.toggle('warn',warn);
 }
-if(!isSecureContext||!navigator.serial||location.protocol==='file:')$('unsupported').hidden=false;
+if(!isSecureContext||!navigator.serial||location.protocol==='file:'){
+ $('unsupported').hidden=false;
+ $('unsupported').querySelector('a').search=setup?'?setup':upgrade?'?upgrade':'';
+ if(upgrade)$('upgradeStatus').textContent='Web Serial is unavailable in this browser.';
+}
 else if(setup) bindUSB();
+else if(upgrade) import('./migrate.js').then(m=>m.bindUpgrade()).catch(()=>{$('upgradeStatus').textContent='Upgrade tools unavailable. Reload this page.'});
 else loadInstaller();
 
 // Keep the external flasher in a different document from USB provisioning.

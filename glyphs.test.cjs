@@ -100,7 +100,8 @@ function simulator(id,w,h){
     assert.deepEqual(shown,r.cells);
     return r
    }
-   for(let m=0;m<57;m++){
+   for(let m=0;m<61;m++){
+    if(m===57)continue;
     app.choose(m);
     for(const time of [0,.37,.62,1.18,1.75,2.23])frame(m,time)
    }

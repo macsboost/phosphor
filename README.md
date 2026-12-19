@@ -1,6 +1,6 @@
-# Phosphor 3.2
+# Phosphor 3.3
 
-[Open the controller](https://macsboost.github.io/phosphor/) · [Program an ESP32](https://macsboost.github.io/phosphor/install.html) · [VFD/IP v1 specification](PROTOCOL.md)
+[Open the controller](https://macsboost.github.io/phosphor/) · [Upgrade an ESP32](bridge/README.md#upgrading-a-saved-show) · [Fresh install](https://macsboost.github.io/phosphor/install.html) · [VFD/IP v1 specification](PROTOCOL.md)
 
 Phosphor turns a serial VFD into an animation and text display. Use desktop Chrome or Edge for a direct USB serial connection or for installing the ESP32 bridge. The controller starts in preview with no hardware writes. No software installation is needed on the PC.
 
@@ -37,15 +37,24 @@ Multiple cells can share a pattern. During animation the new drivers keep one sl
 ## Connect over IP
 
 1. With display power off, check the [wiring guide](bridge/README.md). The default UART1 TX pin is GPIO4. **For RS-232, use a 3.3 V compatible [MAX3232](https://www.ti.com/product/MAX3232) transmitter** between ESP TX and VFD RX. Connect the signal grounds and use the VFD's rated power supply. Never apply RS-232 or 5 V directly to ESP GPIO.
-2. Use the [browser installer](https://macsboost.github.io/phosphor/install.html) over USB on a supported C3 (revision 0.3+) or S3 board with at least 4 MiB of standard SPI flash. [Keep a copy of your settings](bridge/README.md#upgrading-a-saved-show) before installing. The merged image replaces the firmware, Wi-Fi settings, pairing token and saved show. Choose **Configure Wi-Fi** after installing to set the 2.4 GHz network and TX pin.
+2. For a new C3 (revision 0.3+) or S3 board with at least 4 MiB of standard SPI flash, use [Fresh install](https://macsboost.github.io/phosphor/install.html) over USB. Choose **Configure Wi-Fi** to set the 2.4 GHz network and TX pin. **Fresh install erases settings and the saved show.** For a board already running Phosphor, follow the [upgrade steps](#update-an-existing-esp32).
 3. Click **Open controller** after pairing. Alternatively choose **ESP32 / Wi-Fi** on the main site, enter the private IPv4 address and use the USB setup token on the device page. This second route passes display settings to the ESP page. Check **Also transfer playlist** to bring the browser’s current show with you. Use **Go live** for interactive control, or save the playlist as described below. The board's local HTTP page may lack microphone, location and browser audio capture permissions.
 4. Use only on a trusted, isolated LAN. HTTP and WebSocket traffic, including the pairing token, are unencrypted. Keep the device off the public internet. Only one controller can send at once. USB setup can recover the IP or reset the pairing token.
 
 For custom clients see the [VFD/IP v1 protocol](PROTOCOL.md) and [Python sender](examples/send.py). The bridge acknowledges transmission of each binary packet after the UART drains. It cannot detect whether the panel rendered it. The [firmware build instructions](bridge/README.md#rebuild-and-test) cover both bundled images and the embedded controller.
 
+## Update an existing ESP32
+
+| Installed bridge | How to keep your settings and playlist |
+| --- | --- |
+| 1.0.0, 1.1.0 or 1.2.0 | Connect over USB once and open [Keep settings](https://macsboost.github.io/phosphor/install.html?upgrade). Choose **Check ESP32**, **Save recovery file**, then **Install upgrade**. Keep the private `.pbu` file and leave the board connected through verification. |
+| 1.3.0 or newer | On the ESP32’s own controller, open **Display & connection → Wi-Fi firmware update**. Select **Check for updates**, then **Install** with the offered version number. Wait for the board to reboot and the browser to verify the new version. Click **Reload controller**. |
+
+The Wi-Fi updater downloads the Phosphor application and controller directly from GitHub Pages. The board needs internet access, stable power and a trusted private LAN. Both upgrade paths preserve the network settings, TX pin, token and saved show. Existing playlists keep their original selections. Use **Load settings** before adding the new animations, then **Save to ESP32**. See the [bridge guide](bridge/README.md#upgrading-a-saved-show) for space limits and recovery.
+
 ## Play automatically on power-up
 
-1. Install **bridge 1.2.0** or newer and finish USB setup. If you already have a saved playlist, [read the upgrade steps first](bridge/README.md#upgrading-a-saved-show).
+1. Use **bridge 1.3.0** or newer for all features in this release. Finish USB setup for a new board or [upgrade an existing one](#update-an-existing-esp32).
 2. On the ESP32’s controller page, open **Display & connection** and verify the display model, IEE suffix if applicable, baud, framing and row order. Check the scenes you want in **Playlist & display**.
 3. For live tickers, select **Weather** or **News** in the playlist and enable **Live feeds** in **Weather, news & scrolling**. Enter the forecast coordinates, city label and units. Choose a news source. The board only fetches selected feeds.
 4. Under **Standalone playback**, set the Wi-Fi status options and click **Save to ESP32**. Wait for confirmation, then close the browser. The show starts immediately and restarts at power-up. Ordinary scenes play even if Wi-Fi is down.
@@ -75,20 +84,34 @@ The ESP32 needs internet access and an accurate clock for HTTPS. After a power l
 
 If an update fails, **CACHE** marks the last good data. The board retries after a minute when connected. Its in-memory cache expires after 30 minutes and clears on power loss. With no usable data the ticker shows its status. Unchecking **Live feeds** and saving stops the requests. Uncheck **Weather** and **News** too if you want to skip those slots entirely. See [feed diagnostics](bridge/README.md#feed-diagnostics) for network requirements and recovery.
 
-## Playing Phosphor 3.2
+## Playing Phosphor 3.3
 
-Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
+Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all thirteen featured scenes. The arrows step through the current group. **Originals** contains Flip Clock and all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
-There are 58 selectable modes, including eight interludes, a manual text board and one calibration pattern. Some scenes appear in more than one group.
+There are 61 selectable modes. The playlist can include 59 scenes, including eight interludes. Text board and Dot test stay manual. Some scenes appear in more than one group.
 
 | Collection | Scenes |
 | --- | --- |
-| Premiere | Warp Drive, Vector Cube, Double Helix, Night Drive, PHOS, Turbo, Orbit, Liquid, Invasion, Afterburner |
+| Premiere | Warp Drive, Vector Cube, Double Helix, Night Drive, PHOS, Turbo, Orbit, Liquid, Invasion, Afterburner, Nuclear Orbit, Depth Bounce, Dolphin |
 | Additional 3D scenes | Hyperspace, Torus, Terrain, MACSBOOST, Sound City, Wormhole, Chessboard |
 | MACSBOOST | MACSBOOST, Barrel Roll, Domino, Swing Doors, Ripple, Vortex |
 | Additional characters | Shades, Robot, Reef, Rocket, Skull, Visitor, Dino, Pulse, Saucer, Cat |
 | Additional effects | Plasma, Digital Rain, Radar, Scatter, Scope |
 | Interludes | Jet Banner, Heat Theft, Clockwork, Lunch Break, Bass Ball, Storm Front, Burnout, World Report |
+
+### New in 3.3
+
+Find all three new scenes in **Premiere** and **3D**. Each has its own speed, brightness cap, playlist time and depth slider.
+
+- **Nuclear Orbit** sends three electrons around a radiation symbol. Raise **Orbit depth** to bring their paths closer to the viewer as they cross in front.
+- **Depth Bounce** follows a spinning ball as it bounces across a court. **Court depth** controls how much the ball and its shadow shrink on the way to the far wall.
+- **Dolphin** follows a swimming dolphin as it beats its tail and banks to turn. **Swim depth** changes how far it appears to recede on the return pass.
+
+![IEE 20 × 2 simulation of Nuclear Orbit, Depth Bounce and Dolphin, from top to bottom](Phosphor-scenes.gif)
+
+The preview uses the glyphs selected by the IEE renderer, sampled at 20 fps. Actual playback speed depends on the display and baud rate.
+
+### Animation controls
 
 **Scene controls** appear below the preview. Changes are saved for each scene in this browser. Speed scales movement while playlist time sets the real seconds per scene. Move playlist time fully left to follow the global setting. Brightness cap can lower the global or nighttime level. Reset scene restores just the current scene. Dot test has no motion controls. Clock speed adjusts digit roll, and Spectrum speed affects its demo input. Automatic interludes follow their animation speed and finish before switching.
 
@@ -100,7 +123,7 @@ There are 58 selectable modes, including eight interludes, a manual text board a
 
 **Playback** saves group selections in this browser. Play this group replaces the saved queue. All scenes excludes Dot test and Text board. Animated transitions add short sequences before the clock, news, weather, spectrum and marquee. Disable transitions to use direct cuts. The interludes can also be selected independently. News and weather animations use available data and fall back to marquee text or generic labels while data is unavailable.
 
-**IEE rendering** uses perspective projection, face culling for the cube, a depth buffer for the torus, spherical mapping with stylized coastlines, particle motion, sprite mirroring and repeated masks. The preview has 100 × 14 addressable dots across two rows with physical gaps. The animation pack starts with eight custom slots, shares repeated patterns, and allocates detail where it reduces dot error most. Dense images are simplified. If a slot conflict would require temporarily blanking a cell, the renderer retries the frame at lower detail before sending bytes. Actual refresh rate depends on the scene and serial bandwidth. The controller has no frame synchronization or serial readback.
+**IEE rendering** uses perspective projection, face culling for the cube, a depth buffer for the torus, spherical mapping with stylized coastlines, particle motion, sprite mirroring and repeated masks. The preview has 100 × 14 addressable dots across two rows with physical gaps. The animation pack starts with eight custom slots, or nine for the three new scenes, shares repeated patterns, and allocates detail where it reduces dot error most. Dense images are simplified. If a slot conflict would require temporarily blanking a cell, the renderer retries the frame at lower detail before sending bytes. Actual refresh rate depends on the scene and serial bandwidth. The controller has no frame synchronization or serial readback.
 
 The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The new drivers and bridge have been tested in software only. Physical boards and panel variants need on-device verification.
 
@@ -136,7 +159,7 @@ The IEE 100 × 14 framebuffer uses ten custom patterns shared across forty cells
 
 See the [IEE Century manual](https://www.vfdworld.com/techdocs/IEE_03602-122_2x20_VFD.pdf) sections 4.3, 4.5 and 4.6. Brightness uses 19h 30h FFh followed by 00h through 07h, sent only on change or resync.
 
-Run the controller tests with Node.js 22 or later. For the bridge and example tests, use an isolated Python 3.11+ environment.
+Run the controller and USB upgrade tests with Node.js 22.18 or later. For the bridge and example tests, use an isolated Python 3.11+ environment.
 
 ```sh
 node test.cjs
@@ -144,9 +167,12 @@ node profiles.test.cjs
 node glyphs.test.cjs
 node output.test.cjs
 node render.test.cjs
+node scenes.test.cjs
+node migrate.test.mjs
+python -m pip install -r bridge/requirements.txt
 python -m unittest discover -s bridge
 python -m pip install websockets==16.0
 python -m unittest discover -s examples
 ```
 
-Tests cover both IEE glyph mappings, the other display drivers, serial updates, clock transitions, ticker rendering, feed parsing and refresh, simulated button presses, text positioning, row order, all scene sizes and loopback communication with a simulated UART. USB programming, Wi-Fi association and physical display behavior require hardware.
+Tests cover the three new animations, display drivers, clock transitions, ticker rendering, feed parsing and refresh, simulated button presses, USB migration and loopback communication with a simulated UART. See [bridge tests](bridge/README.md#rebuild-and-test) for firmware packages and [migration tests](upgrade/README.md#test-the-checked-in-helper) for saved shows. Physical USB programming, Wi-Fi updates and VFD behavior still need hardware verification.

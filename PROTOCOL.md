@@ -4,7 +4,7 @@ Phosphor's LAN protocol carries an ordered UART byte stream over a WebSocket. It
 
 ## Quick start
 
-1. [Install the bridge](https://macsboost.github.io/phosphor/install.html) and finish USB setup. Record the ESP32's LAN address and keep its pairing token private.
+1. [Install the bridge on a new board](https://macsboost.github.io/phosphor/install.html) and finish USB setup. For existing boards follow the [preserving upgrade path](bridge/README.md#upgrading-a-saved-show). Record the ESP32's LAN address and keep its pairing token private.
 2. Connect the display through the appropriate interface for its electrical levels. Check the [bridge instructions](bridge/README.md) and the display's own manual.
 3. Use the browser controller on the ESP32, or disconnect that controller before running another client. Only one controller can send at a time.
 
@@ -84,7 +84,7 @@ Close the WebSocket when finished. If the bridge detects an error it may send a 
 
 ## Standalone playback extension (bridge 1.1.0)
 
-The existing hello defaults to `"mode":"live"`. Live sessions pause a saved show before opening the UART. When they end, the ESP32 restarts that show at the beginning. Either mode accepts an optional integer `epoch` in UTC Unix seconds to set the real-time clock. The player can also sync its clock over NTP.
+The existing hello defaults to `"mode":"live"`. Live sessions pause a saved show before opening the UART. When they end, the ESP32 restarts that show at the beginning. All modes accept an optional integer `epoch` in UTC Unix seconds to set the real-time clock. The player can also sync its clock over NTP.
 
 To manage flash, add `"mode":"playlist"` to the authenticated hello. Keep the same baud, format and token fields. Validate that the response echoes the mode before sending any other messages. Earlier live-only firmware may ignore an unknown field and forward binary data to the display.
 
@@ -92,7 +92,7 @@ To manage flash, add `"mode":"playlist"` to the authenticated hello. Keep the sa
 {"v":1,"ok":true,"mode":"playlist","size":0,"free":1949692,"fault":""}
 ```
 
-`size` is the saved PFP1 byte count. `free` is the budget for a complete new upload, excluding the existing save and filesystem reserve. A nonempty `fault` describes a playback error. Reading status or settings does not pause autonomous playback. The client still owns the one network session until it disconnects.
+`size` is the saved PFP1 byte count. `free` is the budget for a complete new upload, excluding the existing save and filesystem reserve. Bridge 1.3.0 also reserves 256 KiB for future updates. Use the actual `free` value from the current session. A nonempty `fault` describes a playback error. Reading status or settings does not pause autonomous playback. The client still owns the one network session until it disconnects.
 
 | Client request | Response and behavior |
 | --- | --- |
@@ -125,7 +125,44 @@ Each record begins with a 16-bit duration in milliseconds and a 16-bit length or
 
 Bridge 1.2.0 stores `prefs.wifiBoot` and `prefs.wifiButton` for the startup display and short BOOT presses. The device only starts scheduled fetches when `deviceFeeds` and `prefs.online` are true and the feed ID is in the queue. The board uses the saved `wxlat`, `wxlon`, `place`, `units` and `source` controls. Select a source ID from `us`, `world`, `tech`, `science` or `hn`. A playlist with `independentClips` true must fully initialize the panel at each scene marker. This allows a status page to return to the current scene. Older playlists restart from the beginning after a status page.
 
+Bridge 1.3.0 keeps the existing scene IDs and adds Nuclear Orbit (58), Depth Bounce (59) and Dolphin (60). Encode these as ordinary scene markers followed by timed frames. Their depth controls use `settings["58"].depth`, `settings["59"].depth` and `settings["60"].depth` in the range 0–175, with a default of 100. The editor excludes Dot test (4) and Text board (57) from playlists. Older firmware rejects IDs above 56.
+
 Other values are reserved. The first frame must initialize the display, including any custom glyphs, so playback can start from an unknown state. Commands after a clock or feed must initialize their own glyphs as well. At EOF the player returns to the first record. The board stores a separate four-byte CRC trailer for validation on cold boot. Do not include this trailer in the upload.
+
+## Wi-Fi firmware updates (bridge 1.3.0)
+
+For the original 1.0.0–1.2.0 releases, use [Keep settings over USB](https://macsboost.github.io/phosphor/install.html?upgrade) once to install the update mechanism. Fresh installation erases the existing configuration and playlist. The [bridge guide](bridge/README.md#upgrading-a-saved-show) covers backup and recovery.
+
+### Session and version selection
+
+Disconnect live control first. Open a new authenticated v1 WebSocket for each check, installation or post-boot observation. Keep the standard token, baud and format fields. Add `"mode":"firmware"` and preferably the current UTC Unix `epoch` for TLS validation. Confirm the returned mode before sending any commands. An example response follows.
+
+```json
+{"v":1,"ok":true,"mode":"firmware","current":"1.3.0","trial":false,"size":0}
+```
+
+`current` identifies the running application. `size` is the saved PFP1 size before the local four-byte checksum. While `trial` is true, close the socket and poll again later. The bridge rejects live and playlist sessions during the startup check.
+
+For a check or install, send the first JSON command within 12 seconds. The examples below use a hypothetical next version and byte count.
+
+| Client message | Bridge behavior |
+| --- | --- |
+| `{"cmd":"check"}` | Fetches and validates the current release manifest while playback continues. Returns a response such as `{"current":"1.3.0","latest":"1.3.1","bytes":110000,"available":true}` and closes the session. |
+| `{"cmd":"install","version":"1.3.1"}` | In a new session, rechecks the manifest and requires a strictly newer compatible release matching the requested version. A changed offer or a saved playback error stops the request. Pauses the player during download and verification. |
+| No message during staging | The device may send `{"event":"download","received":4096}` with a cumulative byte count. Wait for `{"staged":"1.3.1"}` before applying. |
+| `{"cmd":"apply","version":"1.3.1"}` | Send exactly this command with the staged version in the **same** install session within 15 seconds of staging. The bridge marks that application for a trial boot, replies `{"rebooting":true}` and resets. |
+
+Allow up to 85 seconds for the manifest check and another 100 seconds for download and verification. Before `apply`, a disconnect or timeout leaves the prior boot selection in place. After sending `apply`, a reset may arrive before the acknowledgment. Reconnect to inspect the running version, trial state and saved size before deciding whether to retry.
+
+### Release package and rollback
+
+The ESP32 downloads the [release manifest](https://macsboost.github.io/phosphor/firmware/update.json) and `/phosphor/firmware/phosphor.pfw?v=<version>` over certificate-verified HTTPS from `macsboost.github.io`. A client selects a version only. The protocol has no command for submitting program bytes or choosing a URL. The local control session still uses plain WebSocket and belongs on a trusted, private network.
+
+The manifest must fit in 1,024 bytes. It declares `product` as `phosphor-esp32-mpy1261`, `format` as 1, `playlist` as `PFP1`, a `chips` list including the target, a three-part numeric `version`, package `bytes` from 256 to 196,608 and a lowercase hexadecimal `sha256`. The device compares versions numerically. The HTTPS origin supplies both the release and its integrity digest.
+
+The package begins with ASCII `PWF1`. Each entry has a 32-bit little-endian length followed by exactly that many bytes. Entry names are implicit, in the order defined by [`ota.FILES`](bridge/ota.py). The device streams files into the inactive application directory, verifies the total length, SHA-256 and embedded version, then rehashes the files read from flash. The boot selector, runtime, partition table, NVS settings and `show.pfp` stay in place. A large existing show can leave too little staging space. The updater refuses that installation and keeps the show.
+
+The selector consumes the pending marker before running the trial. The device confirms only after at least five seconds, once it has a network address and any saved show has passed its checksum and started playback. A playback error or failure to qualify within 60 seconds triggers a reset. A reset before confirmation boots the previously active version. Once confirmed, the application can boot offline. The previous directory may then be reclaimed.
 
 ## Reference tests
 

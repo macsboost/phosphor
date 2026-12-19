@@ -150,6 +150,74 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         w.write(masked(8, b""))
         await r.read()
 
+    async def test_firmware_pairing_check_and_apply(self):
+        import os
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import Mock
+        import ota
+        import player
+        import slots
+        from test_ota import MANIFEST, PAYLOAD
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(tmp.name)
+        slot = patch.object(slots, "running", "a")
+        slot.start()
+        self.addCleanup(slot.stop)
+        Path("a").mkdir()
+        Path("a/version").write_text("1.2.99")
+        self.board.chip = "ESP32-C3"
+        self.board.restart = Mock()
+        self.bridge.player = player.Player(self.board)
+
+        async def fetch(host, path, consume):
+            consume(json.dumps(MANIFEST).encode() if path.endswith("json") else PAYLOAD)
+
+        self.bridge.firmware = ota.Update(self.board, fetch)
+        version = MANIFEST["version"]
+
+        async def pair():
+            r, w = await self.connect()
+            w.write(self.hello(mode="firmware"))
+            hello = json.loads((await packet(r))[1])
+            self.assertEqual(hello["current"], "1.2.99")
+            self.assertFalse(hello["trial"])
+            return r, w
+
+        r, w = await self.connect()
+        w.write(self.hello(mode="firmware", token="bad"))
+        self.assertIn(b"pairing failed", (await packet(r))[1])
+        await r.read()
+        r, w = await pair()
+        w.write(masked(1, b'{"cmd":"check"}'))
+        self.assertTrue(json.loads((await packet(r))[1])["available"])
+        await r.read()
+        for apply in (False, True):
+            r, w = await pair()
+            w.write(masked(1, json.dumps(dict(cmd="install", version=version)).encode()))
+            while True:
+                status = json.loads((await packet(r))[1])
+                if status.get("event") != "download":
+                    break
+            self.assertEqual(status, {"staged": version})
+            self.assertFalse(Path("pending").exists())
+            if apply:
+                w.write(masked(1, json.dumps(dict(cmd="apply", version=version)).encode()))
+                self.assertTrue(json.loads((await packet(r))[1])["rebooting"])
+                await r.read()
+                self.board.restart.assert_called_once()
+                self.assertEqual(Path("pending").read_text(), "b")
+            else:
+                w.write(masked(8, b""))
+                await r.read()
+                self.board.restart.assert_not_called()
+                self.assertFalse(Path("pending").exists())
+                self.assertFalse(Path("b").exists())
+            self.assertFalse(self.bridge.player.paused)
+
     async def test_negotiated_wifi_screen(self):
         from types import SimpleNamespace
         from status import Status

@@ -41,7 +41,7 @@ el('boardText').value='FIRST\nSECOND\nTHIRD\nFOURTH';
   const raw=board.out.slice();await app.transmit(board.out);
   assert.deepEqual(writes.at(-1),d.id==='iee'?[14,25,48,255,0,...raw]:raw);
   assert.equal(app.outputFrame(57,0).out.length,0);
-  for(let m=0;m<58;m++){
+  for(let m=0;m<61;m++){
    app.choose(m);
    for(const time of [0,.4,1.75,3.32]){
     const r=app.outputFrame(m,time);

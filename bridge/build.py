@@ -6,6 +6,7 @@ import argparse
 import gzip
 import hashlib
 import io
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -16,6 +17,10 @@ from urllib.request import urlopen
 import certifi
 import ssl
 import littlefs
+try:
+    from . import ota
+except ImportError:
+    import ota
 
 ROOT = Path(__file__).resolve().parent
 SIZE = 4 * 1024 * 1024
@@ -107,7 +112,7 @@ def payload():
     with TemporaryDirectory() as tmp:
         # Also check main.py against the target parser. The boot entry stays plain text.
         files = trust_roots()
-        for module in ("main", "phosphor", "player", "clockface", "httpsfeed", "feeds", "status", "ticker"):
+        for module in ("main", "slots", "ota", "phosphor", "player", "clockface", "httpsfeed", "feeds", "status", "ticker"):
             subprocess.run([sys.executable, "-m", "mpy_cross", "-o", str(Path(tmp) / (module + ".mpy")),
                             module + ".py"], cwd=ROOT, check=True)
             if module != "main":
@@ -116,13 +121,33 @@ def payload():
                     raise ValueError("Expected portable MicroPython v6 bytecode")
                 files[module + ".mpy"] = code
     files.update({"main.py": (ROOT / "main.py").read_bytes(), "index.html.gz": compressed.getvalue()})
-    return files
+    version = json.loads((ROOT.parent / "bridge-manifest.json").read_text())["version"]
+    files["version"] = version.encode()
+    return {name if name in ("main.py", "slots.mpy") else "a/" + name: data for name, data in files.items()}
+
+
+def wireless(files, output):
+    # Both chips use the same portable bytecode. The stable selector and the
+    # MicroPython runtime stay in place and are never part of a wireless write.
+    data = bytearray(ota.MAGIC)
+    for name in ota.FILES:
+        body = files["a/" + name]
+        data.extend(struct.pack("<I", len(body)))
+        data.extend(body)
+    meta = dict(product=ota.PRODUCT, format=1, playlist="PFP1", version=files["a/version"].decode(),
+                chips=["ESP32-C3", "ESP32-S3"], bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    for chip in meta["chips"]:
+        ota.validate(meta, chip)
+    (output / "phosphor.pfw").write_bytes(data)
+    (output / "update.json").write_text(json.dumps(meta, indent=2) + "\n")
+    print("Wireless firmware", meta["version"], len(data), "bytes")
 
 
 def filesystem(files):
     fs = littlefs.LittleFS(mount=False, **LFS)
     fs.format()
     fs.mount()
+    fs.mkdir("a")
     for name, data in files.items():
         with fs.open(name, "wb") as out:
             out.write(data)
@@ -155,6 +180,7 @@ def main():
     files = payload()
     vfs = filesystem(files)
     args.output.mkdir(parents=True, exist_ok=True)
+    wireless(files, args.output)
     checksums = []
     for target in BOARDS:
         raw = runtime(target, args.cache)
