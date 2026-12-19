@@ -1,8 +1,8 @@
-# Phosphor 2.1
+# Phosphor 2.2
 
 Single-file Web Serial controller for a 20 × 2 IEE VFD. [Open Phosphor in your browser](https://macsboost.github.io/phosphor/) using desktop Chrome or Edge. No package installation or build step is needed.
 
-## Playing Phosphor 2.1
+## Playing Phosphor 2.2
 
 Use the online version or open a local copy of Phosphor.html. The preview starts immediately with Vector Cube. Chrome or Edge is needed for Web Serial. Click **Play this group** on Premiere to see all ten featured scenes. The arrows step through the current group. **Originals** contains all eleven earlier scenes and tools, including Dot test. The browser preview is drawn from the same cell assignments as the serial stream.
 
@@ -19,7 +19,7 @@ There are 56 selectable modes, including eight interludes and one calibration pa
 
 **Scene controls** appear below the preview. Changes are saved for each scene in this browser. Speed scales movement while playlist time sets the real seconds per scene. Move playlist time fully left to follow the global setting. Brightness cap can lower the global or nighttime level. Reset scene restores just the current scene. Dot test has no motion controls. Clock speed adjusts digit roll, and Spectrum speed affects its demo input. Automatic interludes follow their animation speed and finish before switching.
 
-**MACSBOOST** groups the original flip with five new versions. Choose Play this group to loop them. Perspective adjusts depth independently for each version. The new flips use built-in lettering when facing forward to leave slots free for moving letters.
+**MACSBOOST** groups the original flip with five new versions. Choose Play this group to loop them. Each version has its own **Text** field for up to 10 printable ASCII characters. Mixed case, numbers, punctuation and internal spaces are supported. The preview updates while you type. Press Enter or leave the field to resume playlist changes. Clear the field to restore MACSBOOST without changing the sliders. Text is saved per scene in this browser. Letter placement, rotation centers and flip timing adapt to the length. Scatter under Effects also has its own text. Perspective adjusts depth independently for each version. The new flips use built-in lettering when facing forward to leave slots free for moving letters.
 
 **PHOS** follows the pointer within the page, tracks a ball, watches a snippet of the marquee and falls asleep after 45 seconds without page input. Move or click to wake him. He responds to active audio and available weather or feed errors. This is a local animation with scripted behavior. Select PHOS manually with Playlist off to see the entire routine.
 
@@ -33,7 +33,7 @@ There are 56 selectable modes, including eight interludes and one calibration pa
 
 Use the same profile that worked in 1.2. For a new display, confirm IEE native mode, European font, 19200 baud and 8N1. Select Dot test and check the diagonal before trying animation. Keep the page visible and close other applications using the COM port. The browser asks you to choose the port. There is no serial readback.
 
-The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 2.1 animation pack and brightness commands have been tested in software only.
+The [stable-1.2 branch](https://github.com/macsboost/phosphor/tree/stable-1.2) preserves the hardware-tested release. The 2.2 animation pack and brightness commands have been tested in software only.
 
 ## Tickers
 
