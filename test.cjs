@@ -160,8 +160,8 @@ if(fps===30){
  }
  for(const id of [24,41,51,52,53,54,55]){
   app.choose(id);assert.equal($('wordInput').value,'MACSBOOST');
-  for(let len=1;len<=10;len++){
-   const word='Ab1! Xy9+Z'.slice(0,len).trimEnd().padEnd(len,'W');
+  for(let len=1;len<=20;len++){
+   const word='Ab1! Xy9+Z0123456789'.slice(0,len).trimEnd().padEnd(len,'W');
    $('wordInput').value=word;$('wordInput').oninput();
    $('depth').min=0;$('depth').max=175;$('depth').value=175;$('depth').oninput();
    const start=Math.floor((20-len)/2);
@@ -179,7 +179,17 @@ if(fps===30){
   $('wordInput').value='';$('wordInput').oninput();$('wordInput').onblur();
   assert.equal($('wordInput').value,'MACSBOOST');$('resetTune').onclick()
  }
- console.log('Custom text',profile,'3360 frames');
+ app.choose(51);$('tempo').max=250;$('tempo').value=150;$('tempo').oninput();
+ app.choose(24);$('wordInput').value='0123456789ABCDEFGHIJK';$('wordInput').oninput();$('applyWord').onclick();
+ for(const id of [24,51,52,53,54,55]){
+  app.choose(id);assert.equal($('wordInput').value,'0123456789ABCDEFGHIJ');
+  if(id===51)assert.equal($('tempo').value,150)
+ }
+ $('wordInput').value='ONLY VORTEX';$('wordInput').oninput();
+ app.choose(52);assert.equal($('wordInput').value,'0123456789ABCDEFGHIJ');
+ app.choose(41);assert.equal($('wordInput').value,'MACSBOOST');
+ for(const id of [24,51,52,53,54,55]){app.choose(id);$('resetTune').onclick()}
+ console.log('Custom text',profile,'6720 frames');
  console.log('Animation pack',profile,seen,'frames, max packet',maxBytes)
 }
 global.test=false;for(let j=0;j<200;j++){let pixels=Uint8Array.from({length:1400},()=>Math.random()>.5?1:0);let r=app.compile({pixels,cells:Array(40).fill(32)});decode(r.out);assert.deepEqual(screen,r.cells)}
