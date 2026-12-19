@@ -19,8 +19,12 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 #applyWord{white-space:nowrap;background:#16342f;border-color:#62ad9c;color:#95ffdf;height:32px}
 #applyWord:hover{background:#27564e}
 @media(max-width:400px){#tune #wordTools input{font-size:14px}#wordTools{gap:6px}#tune #applyWord{padding:4px 6px}}
+#flipTools{grid-column:1/-1;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+#flipTools[hidden]{display:none}
+#tune #cascade{width:16px;height:16px;display:inline-block;margin:0 4px 0 0}
+#flipTools select{padding:4px 8px;margin-left:6px}
 </style>
-<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.5</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
+<header><div><small>MACSBOOST &nbsp; / &nbsp; VFD STUDIO</small><h1>Phosphor <small>2.6</small></h1></div><div class="badge">IEE 20 × 2 &nbsp; / &nbsp; 19,200</div></header>
 <div class="panel">
 <section><small id="now"></small><small id="audioBadge"></small></section>
 <article><canvas id="glass" width="1200" height="170" aria-label="VFD preview"></canvas></article>
@@ -29,6 +33,10 @@ body{background:radial-gradient(ellipse at top,#17272b,#0b1114 66%);min-height:1
 <div id="wordTools" hidden><label id="wordLabel"><span id="wordCount"></span><bdi id="firstLabel">Line 1</bdi><input type="text" id="wordInput" maxlength="20" placeholder="MACSBOOST" title="Up to 20 printable ASCII characters" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
 <label id="secondLabel"><span id="secondCount"></span>Line 2<input type="text" id="secondInput" maxlength="20" placeholder="Optional flip side" title="Leave blank for one message" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
 <button id="applyWord" title="Copy both lines to all six MACSBOOST animations" aria-live="polite">Apply to all</button></div>
+<div id="flipTools" hidden>
+<label id="axisLabel">Transition<select id="axis"><option value="diagonal">Diagonal flight</option><option value="vertical">Vertical flip</option></select></label>
+<label id="cascadeLabel"><input type="checkbox" id="cascade"> Cascade</label>
+</div>
 <label><span id="speedVal"></span><bdi id="speedLabel">Speed</bdi><input id="tempo" type="range" min="25" max="250" step="5"></label>
 <label><span id="limitVal"></span>Brightness cap<input id="limit" type="range" min="1" max="8"></label>
 <label><span id="lengthVal"></span>Playlist time<input id="length" type="range" min="0" max="60" step="1"></label>
@@ -119,10 +127,11 @@ const shows=[
  ['Domino','Letters spin on their own vertical axes, one after another.'],
  ['Swing Doors','Two halves of the word fold back from a central hinge.'],
  ['Ripple','A rolling twist carries the letters between rows in a wave.'],
- ['Vortex','The letters spiral out from the center, then settle into place.']
+ ['Vortex','The letters spiral out from the center, then settle into place.'],
+ ['Flip Clock','Local 24-hour time. Changing digits fold down at the center seam. Cascade flips them one at a time, starting with seconds.']
 ];
 const categories=[
- ['Originals',[0,1,2,3,4,5,6,7,8,9,10]],
+ ['Originals',[0,1,2,3,4,5,56,6,7,8,9,10]],
  ['Premiere',[11,12,13,14,15,16,17,18,19,20]],
  ['3D',[11,12,13,14,16,17,21,22,23,24,36,39,40]],
  ['Characters',[15,19,25,26,27,28,29,30,31,32,33,34]],
@@ -192,6 +201,27 @@ function flightPose(t,front,rear){
  const left=right?100-edge-width:edge;
  return {word,right,left,width,top:round(7*progress),landed:u===0||u===1,
   skew:(right?-1:1)*.22*sin(angle)*min(1,word.length/10)}
+}
+// Move each tile about the physical row gap. A staggered sweep leaves
+// stationary cells in ROM and never needs more than six moving tiles.
+function verticalSign(t,front,rear,p,text){
+ const count=max(front.length,rear.length),start=floor((20-count)/2);
+ const phase=t%6.4,leg=min(phase,6.4-phase),u=clamp((leg-.6)/2);
+ const span=(settings[24]?.cascade??true)?(count-1)/(count+5):0;
+ const depth=option(24,'depth')/100;
+ for(let i=0;i<count;i++){
+  const v=clamp((u-span*i/max(1,count-1))/(1-span));
+  const row=v>=.5?1:0,word=row?rear:front,col=start+i;
+  const c=word[col-floor((20-word.length)/2)];
+  if(!c||c===' ')continue;
+  const a=Math.PI*v,h=max(1,round(7*abs(cos(a))/(1+.24*depth*sin(a))));
+  if(h===7){text(col,row,c);continue}
+  const glyph=rom[c.charCodeAt(0)],top=row?7:7-h;
+  for(let y=0;y<h;y++){
+   const src=floor((y+.5)*7/h);
+   for(let x=0;x<5;x++)if(h===1||glyph[x]&(1<<src))p(5*col+x,top+y)
+  }
+ }
 }
 function renderShow(id,t,pix,cells){
  const energy=soundLevels(t),bass=(energy[0]+energy[1]+energy[2])/3,vol=energy.reduce((a,b)=>a+b,0)/20;
@@ -350,6 +380,9 @@ function renderShow(id,t,pix,cells){
   }
  }else if(id===24){
   const front=wordFor(id),rear=secondFor(id)||front;
+  if(settings[id]?.vertical){
+   verticalSign(t,front,rear,p,text);return
+  }
   const {word,right,left,width,top,skew,landed}=flightPose(t,front,rear);
   if(landed){text(right?20-word.length:0,+right,word);return}
   // Sample the rotating face once per screen column. Keep a visible spine
@@ -585,7 +618,25 @@ for(const key of ['word','second']){
  input.onblur=()=>showWord(key==='word'?wordFor(tuneId):secondFor(tuneId),key);
  input.onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
 }
+function syncFlip(id){
+ const vertical=id===24&&!!settings[id]?.vertical;
+ $('flipTools').hidden=id!==24&&id!==56;
+ $('axisLabel').hidden=id!==24;
+ $('axis').value=vertical?'vertical':'diagonal';
+ $('cascadeLabel').hidden=!vertical&&id!==56;
+ $('cascade').checked=settings[id]?.cascade??true;
+ if(id===24)$('desc').textContent=vertical?'Flip down from the top row and back. Cascade turns letters in sequence.':notes[id]
+}
+$('axis').onchange=()=>{
+ (settings[24]??={}).vertical=$('axis').value==='vertical';
+ motion=0;redraw=true;syncFlip(24);saveTune()
+};
+$('cascade').onchange=()=>{
+ (settings[tuneId]??={}).cascade=$('cascade').checked;
+ redraw=true;saveTune()
+};
 function syncTune(id){
+ syncFlip(id);
  tuneId=id;
  const logo=logoIds.includes(id);
  const editable=logo||id===41;
@@ -598,8 +649,8 @@ function syncTune(id){
  clearFeedback();
  if(editable)showWord(wordFor(id));
  $('depthLabel').hidden=!logo;
- $('speedLabel').textContent=id===5?'Digit roll':id===6?'Demo speed':'Speed';
- $('tempo').min=id===5?100:25;
+ $('speedLabel').textContent=id===56?'Flip speed':id===5?'Digit roll':id===6?'Demo speed':'Speed';
+ $('tempo').min=id===5?100:id===56?60:25;
  for(const k of Object.keys(defaults))$(k).value=option(id,k);
  $('speedVal').textContent=+$('tempo').value/100+'×';
  $('limitVal').textContent=$('limit').value+'/8';
@@ -622,12 +673,12 @@ function choose(i){
  if(i===4)$('auto').checked=false;
  if(i===6){resetPeaks();$('sound').open=true}
  if(i===8)$('radar').open=true;
- mode=i;t=motion=0;syncTune(i);$('desc').textContent=notes[i];$('now').textContent=names[i];
+ mode=i;t=motion=0;$('desc').textContent=notes[i];syncTune(i);$('now').textContent=names[i];
  [...$('modes').children].forEach((b,j)=>b.classList.toggle('active',i===j));
  if(!categories[category][1].includes(i))showGroup(categories.findIndex(g=>g[1].includes(i)))
 }
 categories.forEach(([name],j)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>showGroup(j);$('categories').append(b)});
-names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>{choose(i);paused=false;$('pause').textContent='Pause';if(!checks.get(i)?.checked)$('auto').checked=false};$('modes').append(b)});
+names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.style.order=i===56?5:i;b.onclick=()=>{choose(i);paused=false;$('pause').textContent='Pause';if(!checks.get(i)?.checked)$('auto').checked=false};$('modes').append(b)});
 showGroup(1);choose(12);
 const order=[5,9,10,6,7,8,0,1,2,3,...shows.map((_,i)=>11+i)],checks=new Map();
 function playGroup(all){
@@ -692,10 +743,41 @@ function brightness(date=new Date()){
  $('glass').style.opacity=0.2+0.1*level;
  return level
 }
+const clockSegments=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+// Two rails and three crossbar tiles describe all ten digits. One shared
+// fold height keeps simultaneous carries within the hardware pattern budget.
+function flipClock(dot,now){
+ const digits=d=>d.toTimeString().slice(0,8).replaceAll(':','');
+ const current=digits(now),previous=digits(new Date(+now-1000));
+ const changes=[5,4,3,2,1,0].filter(i=>previous[i]!==current[i]);
+ const cascade=settings[56]?.cascade??true;
+ const duration=min(48000/option(56,'tempo'),900/(cascade?changes.length:1));
+ function half(c,x,bottom,h){
+  const seg=clockSegments[c],y0=bottom?7:7-h;
+  const left=seg.includes(bottom?'e':'f'),right=seg.includes(bottom?'c':'b');
+  const outer=seg.includes(bottom?'d':'a'),inner=seg.includes('g');
+  for(let y=0;y<h;y++){
+   for(let j=0;j<2;j++){
+    if(left)dot(x+3+j,y0+y);
+    if(right)dot(x+10+j,y0+y)
+   }
+   if((outer&&(bottom?y>=h-2:y<2))||(inner&&!bottom&&(h===7||!outer)&&y>=h-2))
+    for(let j=5;j<10;j++)dot(x+j,y0+y)
+  }
+ }
+ for(let i=0;i<6;i++){
+  const rank=changes.indexOf(i),x=[0,15,35,50,70,85][i];
+  const u=rank<0?1:clamp(now.getMilliseconds()/duration-(cascade?rank:0));
+  const height=round(7*abs(cos(Math.PI*u)));
+  half(u<.5?previous[i]:current[i],x,false,u<.5?height:7);
+  half(u<.5?previous[i]:current[i],x,true,u<.5?7:height)
+ }
+ for(const x of [31,66])for(const y of [3,10])for(let j=0;j<3;j++){dot(x+j,y);dot(x+j,y+1)}
+}
 function clock(dot,print,now=new Date()){
  const time=d=>d.toTimeString().slice(0,5).replace(':','');
  const cur=time(now),old=time(new Date(+now-1000));
- const segments=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+ const segments=clockSegments;
  function digit(c,x,shift){
   const seg=segments[c];
   for(let y=0;y<14;y++){
@@ -1122,10 +1204,14 @@ function fitFrame(pixels,cells,id,budget=8){
  return changed
 }
 
-function scene(m,t){
+function scene(m,t,now){
  let pixels=new Uint8Array(1400),cells=Array(40).fill(32);
  function dot(x,y){x=Math.round(x);y=Math.round(y);if(x>=0&&x<100&&y>=0&&y<14)pixels[y*100+x]=1}
  function print(i,s){for(let c of s)if(i<40)cells[i++]=c.charCodeAt(0)}
+ if(m===56){
+  flipClock(dot,now??new Date());
+  return {pixels,cells,packId:m,budget:9,reduced:0}
+ }
  if(m>=11){
   renderShow(m,t,pixels,cells);
   const reduced=fitFrame(pixels,cells,m);
