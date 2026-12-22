@@ -1,8 +1,38 @@
-# Phosphor 3.5
+# Phosphor 4.0
 
 [Open the controller](https://macsboost.github.io/phosphor/) · [Upgrade an ESP32](bridge/README.md#upgrading-a-saved-show) · [Fresh install](https://macsboost.github.io/phosphor/install.html) · [VFD/IP v1 specification](PROTOCOL.md)
 
 Phosphor turns a serial VFD into an animation and text display. Use desktop Chrome or Edge for a direct USB serial connection or for installing the ESP32 bridge. The controller starts in preview with no hardware writes. No software installation is needed on the PC.
+
+## Phosphor 4.0
+
+[Download the offline kit](https://macsboost.github.io/phosphor/Phosphor-4-Offline.zip) · [Animation catalog](https://macsboost.github.io/phosphor/packs/catalog.json) · [Write a drawing script](SCRIPTING.md) · [Pack format](PACKS.md)
+
+Choose **Play Packs** to see a 56-second reel on a fresh setup. **Packs → Installed** has Play and Download buttons for each scene. The seven files ship inside both the online and offline controller. Each has a dedicated slider plus playback speed, duration and a brightness cap. Existing 3.5 scene IDs and saved selections are preserved.
+
+| Download | Motion | Slider |
+| --- | --- | --- |
+| [Breakbeat](https://macsboost.github.io/phosphor/packs/breakbeat.vfdpack) | Stick dancer with a headspin and one-arm freeze | Kick width |
+| [Midnight Run](https://macsboost.github.io/phosphor/packs/midnight-run.vfdpack) | Ninja, somersault and throwing star | Scarf length |
+| [Street Duel](https://macsboost.github.io/phosphor/packs/street-duel.vfdpack) | Two fighters with guards, a counter and health meters | Impact |
+| [Fan Wall](https://macsboost.github.io/phosphor/packs/fan-wall.vfdpack) | Five synchronized cooling fans | Blade count |
+| [Cross Breeze](https://macsboost.github.io/phosphor/packs/cross-breeze.vfdpack) | Oscillating desk fan with moving air ribbons | Airflow |
+| [Seek & Spin](https://macsboost.github.io/phosphor/packs/seek-spin.vfdpack) | Hard drive spindle, actuator and readout | Seek range |
+| [Inline Four](https://macsboost.github.io/phosphor/packs/inline-four.vfdpack) | Four linked pistons with a 1–3–4–2 firing order | Crank throw |
+
+### Using Studio
+
+- Search all scenes by name or category. Use the star to mark a favorite. **Time & brightness** expands additional settings for the current scene.
+- Select **Add to playlist** beside the preview. Under **Playlist**, use the arrows to change order, **Choose scenes** to edit the full selection and **Play playlist** to start. Playing a group replaces the selection.
+- **Packs → GitHub** accepts a GitHub Pages or raw.githubusercontent.com catalog or pack URL. Check for new packs on demand. **Import pack** accepts one or more local files. The previous version of a replacement is available with **Undo**. The catalog supplies file checksums. Only use sources you trust.
+- **Packs → Create** opens a drawing editor. Try the included Pulse Train example. Preview validates every frame and the custom glyph budget. Install makes a scene available here and Download exports a shareable file. See the [script guide](SCRIPTING.md).
+- **Export show** saves the queue, display profile, scene settings, messages, feed locations and exact selected packs to a portable .vfdshow. **Import show** restores them. Treat exported shows as private if they include personal messages or coordinates. They omit the Wi-Fi password and pairing token.
+
+### Offline and ESP32 use
+
+Choose **Offline → Save offline HTML** or extract the [portable ZIP](https://macsboost.github.io/phosphor/Phosphor-4-Offline.zip). Open Phosphor.html in a current desktop Chrome or Edge browser. No local server or earlier online visit is required. The ZIP includes the individual pack files, optional shortcuts and a loopback server for a stable address. See [START-HERE](portable/START-HERE.txt). The hosted controller also caches its entry pages in supported browsers. Use a downloaded copy for reliable offline use. Live feeds, firmware downloads and online catalogs require internet access.
+
+Keep the tab open for direct serial control. For independent playback use **bridge 1.4.0**. On an existing 1.3.x board, use **Wi-Fi firmware update** from the board's own controller. Select **Load settings** before changing an existing show. Add packs and choose **Save to ESP32**. The controller renders the show locally, then the board plays the saved frames on boot. Import a portable show on the device page to transfer additional pack sources from another browser. Keep the file for future edits.
 
 ## Connect directly
 
@@ -54,7 +84,7 @@ The Wi-Fi updater downloads the Phosphor application and controller directly fro
 
 ## Play automatically on power-up
 
-1. Use **bridge 1.3.2** or newer for all features in this release. Finish USB setup for a new board or [upgrade an existing one](#update-an-existing-esp32).
+1. Use **bridge 1.4.0** or newer for all features in this release. Finish USB setup for a new board or [upgrade an existing one](#update-an-existing-esp32).
 2. On the ESP32’s controller page, open **Display & connection** and verify the display model, IEE suffix if applicable, baud, framing and row order. Check the scenes you want in **Playlist & display**.
 3. For live tickers, select **Weather** or **News** in the playlist and enable **Live feeds** in **Weather, news & scrolling**. Enter the forecast coordinates, city label and units. Choose a news source. The board only fetches selected feeds.
 4. Under **Standalone playback**, set the Wi-Fi status options and click **Save to ESP32**. Wait for confirmation, then close the browser. The show starts immediately and restarts at power-up. Ordinary scenes play even if Wi-Fi is down.
@@ -196,6 +226,10 @@ See the [IEE Century manual](https://www.vfdworld.com/techdocs/IEE_03602-122_2x2
 Run the controller and USB upgrade tests with Node.js 22.18 or later. For the bridge and example tests, use an isolated Python 3.11+ environment.
 
 ```sh
+node tools/bake-motion.cjs --check
+node tools/script.test.cjs
+node packs.test.cjs
+python portable/test_offline.py
 node test.cjs
 node profiles.test.cjs
 node glyphs.test.cjs
@@ -210,4 +244,4 @@ python -m pip install websockets==16.0
 python -m unittest discover -s examples
 ```
 
-Tests cover the three new animations, display drivers, clock transitions, ticker rendering, feed parsing and refresh, simulated button presses, USB migration and loopback communication with a simulated UART. See [bridge tests](bridge/README.md#rebuild-and-test) for firmware packages and [migration tests](upgrade/README.md#test-the-checked-in-helper) for saved shows. Physical USB programming, Wi-Fi updates and VFD behavior still need hardware verification.
+Tests cover the seven downloadable packs, script limits, portable kit, display drivers, clock transitions, ticker rendering, feed parsing and refresh, simulated button presses, USB migration and loopback communication with a simulated UART. See [bridge tests](bridge/README.md#rebuild-and-test) for firmware packages and [migration tests](upgrade/README.md#test-the-checked-in-helper) for saved shows. Physical USB programming, Wi-Fi updates and VFD behavior still need hardware verification.

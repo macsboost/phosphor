@@ -1,0 +1,62 @@
+{
+  "format": "vfdcatalog",
+  "api": 1,
+  "packs": [
+    {
+      "id": "macsboost.breakbeat",
+      "name": "Breakbeat",
+      "version": "1.0.0",
+      "description": "A stick dancer drops into a leg sweep, spins upside down and holds a one-arm freeze to a 120 BPM beat.",
+      "file": "breakbeat.vfdpack",
+      "sha256": "72580c3b97b099dc13fa64171824cf09324c4fe6dbd7ebd42c3ebeccebbac946"
+    },
+    {
+      "id": "macsboost.midnight-run",
+      "name": "Midnight Run",
+      "version": "1.0.0",
+      "description": "A stick ninja sprints, flips, throws a star and races back across the display.",
+      "file": "midnight-run.vfdpack",
+      "sha256": "c31e4c4d813513bd95e22d04a54e2bcafdc1c017972b0c31404175e89c27abea"
+    },
+    {
+      "id": "macsboost.street-duel",
+      "name": "Street Duel",
+      "version": "1.0.0",
+      "description": "Two stick fighters trade jabs, duck a high kick and land a rising counter. Health bars reset each round.",
+      "file": "street-duel.vfdpack",
+      "sha256": "78157ee244dbd03b0ca1eaa75fa5d93f316ff102cae8ca13481ee10cbbd49f57"
+    },
+    {
+      "id": "macsboost.fan-wall",
+      "name": "Fan Wall",
+      "version": "1.0.0",
+      "description": "Five synchronized cooling fans spin up and coast back to idle. Choose three to six blades.",
+      "file": "fan-wall.vfdpack",
+      "sha256": "a212e106c750a9742cb5ca6671d75e88982ed8235c5f489e936519cffbf76303"
+    },
+    {
+      "id": "macsboost.cross-breeze",
+      "name": "Cross Breeze",
+      "version": "1.0.0",
+      "description": "A desk fan pivots on its stand. Ribbons trace the airflow moving from one side to the other.",
+      "file": "cross-breeze.vfdpack",
+      "sha256": "d427b524a8564b312b7eb615e02f4456e014faa883eb7f60a69085230ac05215"
+    },
+    {
+      "id": "macsboost.seek-spin",
+      "name": "Seek & Spin",
+      "version": "1.0.0",
+      "description": "A hard drive spins up, seeks, reads and parks. The head follows simulated block addresses.",
+      "file": "seek-spin.vfdpack",
+      "sha256": "984455349194fd5d987752bd20c7b602fed5c66e1e656517ecde8d9f16079477"
+    },
+    {
+      "id": "macsboost.inline-four",
+      "name": "Inline Four",
+      "version": "1.0.0",
+      "description": "Watch four pistons and connecting rods move in slow motion. Sparks mark the 1-3-4-2 firing order.",
+      "file": "inline-four.vfdpack",
+      "sha256": "6ce3016c6920b44178fa739d6d459f68eb8e7d5251a68a2532905d4ffa794779"
+    }
+  ]
+}

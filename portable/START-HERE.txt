@@ -1,0 +1,39 @@
+PHOSPHOR 4.0   /   OFFLINE VFD STUDIO
+
+1. Extract the entire ZIP. Open Phosphor.html in desktop Chrome or Edge.
+   You can drag it onto the browser window. The controller starts in preview.
+   No installer, local server or internet connection is needed.
+
+2. Select the display under Display & connection. Match the panel's actual
+   model, layout, serial rate and framing. For the 20 x 2 IEE, use the
+   correct suffix, 19,200 baud and 8N1 if those match your configuration.
+   Choose USB / Serial and Connect. Select the port when prompted.
+   Keep that tab open and visible while driving the panel from the computer.
+
+3. Find the seven motion scenes in Packs. The included packs are also in
+   the packs folder for sharing. To bring in other scenes while offline,
+   copy their .vfdpack files onto this machine, then use the file picker in
+   Packs. Copying a file into the folder alone won't register a new scene.
+   Keep your exported shows alongside the controller for another computer.
+
+The optional Start-Windows.cmd, Start-macOS.command and Start-Linux.sh
+shortcuts open the same HTML file. If your computer restricts scripts or
+the shortcut cannot find your browser, open the HTML directly.
+
+Once you have the files, local animations and playback need no connection.
+Fresh weather, news, flight data, online catalogs and firmware downloads
+need internet access. The ESP32 controller uses your local network.
+The firmware installer is separate from this kit.
+
+OPTIONAL  /  FIXED LOCAL ADDRESS
+If you prefer a stable origin across moves between folders, use Python 3.9+
+from a terminal in the extracted folder. No packages are needed.
+
+    Windows         py -3 serve.py
+    macOS or Linux  python3 serve.py
+
+Open http://127.0.0.1:8080/ in Chrome or Edge while the terminal stays open.
+Press Ctrl+C to stop serving. The helper serves only the bundled controller
+and catalog files and listens only on this computer. The local address,
+direct HTML file, ESP32 and GitHub Pages use separate browser storage.
+Export a show before switching locations or clearing browser data.

@@ -59,11 +59,11 @@ def _header(f):
 
 
 def _valid_scene(scene):
-    # Text board (57) is live-only. Use the same limits for the queue and markers.
-    return type(scene) is int and 0 <= scene <= 71 and scene != 57
+    # Keep 72..127 reserved for native scenes. Text board (57) is live-only.
+    return type(scene) is int and (0 <= scene <= 71 and scene != 57 or 128 <= scene <= 255)
 
 
-def _metadata(raw):
+def _metadata(raw, markers=()):
     config = json.loads(raw)
     if not isinstance(config, dict) or config.get("v") != 1:
         raise ValueError("unsupported playlist")
@@ -79,6 +79,23 @@ def _metadata(raw):
     queue = config.get("queue")
     if not isinstance(queue, list) or not queue or any(not _valid_scene(i) for i in queue):
         raise ValueError("invalid scene list")
+    packs = config.get("packs", {})
+    if not isinstance(packs, dict) or len(packs) > 128:
+        raise ValueError("invalid pack table")
+    for key, pack in packs.items():
+        if (not isinstance(key, str) or len(key) != 3 or not key.isdigit()
+                or not 128 <= int(key) <= 255 or not isinstance(pack, dict)):
+            raise ValueError("invalid pack marker")
+        name, version, digest = pack.get("id"), pack.get("version"), pack.get("digest")
+        if (not isinstance(name, str) or not 1 <= len(name) <= 96
+                or not isinstance(version, str) or not 1 <= len(version) <= 32
+                or not isinstance(digest, str) or len(digest) != 64
+                or any(c not in "0123456789abcdef" for c in digest)):
+            raise ValueError("invalid pack identity")
+    if any(i >= 128 and str(i) not in packs for i in queue):
+        raise ValueError("undeclared pack in scene list")
+    if any(i not in queue for i in markers):
+        raise ValueError("unqueued pack scene marker")
     return config
 
 
@@ -89,6 +106,9 @@ class _Check:
         self.prefix = True
         self.tail = b""
         self.playable = False
+        # At most 128 unique IDs. Skip buffering a second copy of the JSON on
+        # upload and match these against the header on disk before commit.
+        self.markers = bytearray()
 
     def feed(self, data):
         if self.tail:
@@ -117,6 +137,8 @@ class _Check:
                 if count == MARK:
                     if not _valid_scene(scene) or delay:
                         raise ValueError("invalid scene marker")
+                    if scene >= 128 and scene not in self.markers:
+                        self.markers.append(scene)
                 else:
                     allowed = (9, 10) if count == FEED else (5, 56)
                     if scene not in allowed or not delay:
@@ -233,10 +255,11 @@ class Player:
             if self.upload.write(struct.pack("<I", self.crc)) != 4:
                 raise OSError("checksum write failed")
             self.upload.close()
+            markers = self.check.markers
             self.upload = self.check = None
             gc.collect()
             with open(PART, "rb") as f:
-                _metadata(_header(f))
+                _metadata(_header(f), markers)
             # LittleFS rename atomically replaces a regular file. An interrupted
             # upload never unlinks the last known good show.
             os.rename(PART, FILE)
@@ -408,6 +431,8 @@ class Player:
                     if config.get('independentClips'):
                         restart = f.tell() - 4
                     scene = _exact(f, 1)[0]
+                    if scene >= 128 and scene not in config["queue"]:
+                        raise ValueError("unqueued pack scene marker")
                     continue
                 if count == FEED:
                     display = None

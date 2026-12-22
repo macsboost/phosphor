@@ -148,6 +148,47 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.board.writes[1::2], [bytes([i]) for i in ids])
         self.assertEqual(self.board.writes[::2], [bytes([25, 48, 255, 7 - i % 8]) for i in ids])
 
+    async def test_show_local_pack_markers(self):
+        ids = [128, 71, 129, 130, 131, 132, 133, 255]
+        frames = b"".join(scene(i) + packet(60000 if i == 255 else 3, bytes([i])) for i in ids)
+        packs = {str(i): dict(id="macsboost.demo-" + str(i), version="1.0.0", digest="ab" * 32)
+                 for i in ids if i >= 128}
+        settings = {str(i): dict(depth=n, limit=n + 1) for n, i in enumerate(ids)}
+        raw = playlist(frames, queue=ids, packs=packs, settings=settings, prefs={"light": 8},
+                       independentClips=True)
+        for stride in (512, 17, 1):
+            upload(self.engine, raw, stride)
+        await self.start()
+        for _ in range(100):
+            if bytes([255]) in self.board.writes:
+                break
+            await asyncio.sleep(0.01)
+        self.assertEqual(self.engine.error, "")
+        self.assertEqual(self.engine.config()["packs"], packs)
+        self.assertEqual(self.engine.config()["settings"], settings)
+        self.assertEqual(self.board.writes[1::2], [bytes([i]) for i in ids])
+        self.assertEqual(self.board.writes[::2], [bytes([25, 48, 255, 7 - i]) for i in range(8)])
+
+    async def test_pack_declaration_errors_preserve_active_show(self):
+        pack = dict(id="macsboost.demo", version="1.0.0", digest="ab" * 32)
+        table = {"128": pack}
+        for key, bad in (("128", None), ("0128", pack), ("127", pack), ("256", pack),
+                         ("128", dict(pack, id="")), ("128", dict(pack, version=1)),
+                         ("128", dict(pack, digest="zz" * 32)), ("128", dict(pack, digest=None))):
+            with self.assertRaisesRegex(ValueError, "pack"):
+                upload(self.engine, playlist(packs={key: bad}), 1)
+        for bad in (playlist(scene(128) + packet(), queue=[128]),
+                    playlist(scene(128) + packet(), queue=[24], packs=table),
+                    playlist(scene(129) + packet(), queue=[128], packs=table),
+                    playlist(scene(128) + packet(), queue=[128, 255], packs=table),
+                    playlist(clock(128, 300) + packet(), queue=[128], packs=table),
+                    playlist(scene(127) + packet(), queue=[128], packs=table)):
+            with self.assertRaises(ValueError):
+                upload(self.engine, bad, stride=1)
+            self.assertFalse(os.path.exists(player.PART))
+            with open(player.FILE, "rb") as f:
+                self.assertEqual(f.read()[:-4], self.original)
+
     async def test_interrupted_and_capacity(self):
         self.engine.begin(600, 0)
         self.engine.append(self.original)

@@ -1,4 +1,4 @@
-# Phosphor ESP32 bridge 1.3.2
+# Phosphor ESP32 bridge 1.4.0
 
 The ESP32 serves the Phosphor controller and drives the VFD on UART1. Use a browser to edit a [power-up playlist](../README.md#play-automatically-on-power-up) or take live control. After saving, the ESP32 loops the show from flash and fetches weather and headlines over Wi-Fi. Ordinary animation continues offline.
 
@@ -33,7 +33,13 @@ An unusually large older show can leave too little room for USB migration, a lat
 
 For **Cursor Eyes** to follow the mouse or a touch, open the device controller and choose **Eyes → Cursor Eyes → Go live**. The saved version follows an automatic path. Pointer coordinates are not recorded in the show.
 
-The saved sequence keeps its original scenes and settings. To add [the new Motors, Characters and Eyes scenes](../README.md#new-in-35), use **Load settings**, check the new scenes in **Playlist & display**, then **Save to ESP32**. For a show from 1.1.0, enable **Live feeds** and save again in the updated controller to replace recorded weather and news with live tickers.
+The saved sequence keeps its original scenes and settings. To add animations, use **Load settings**, select the new scenes, then **Save to ESP32**. For a show from 1.1.0, enable **Live feeds** and save again in the updated controller to replace recorded weather and news with live tickers.
+
+### Animation packs in Phosphor 4.0
+
+Update the bridge to **1.4.0** before saving a show with packs. Use the controller at the ESP32’s LAN address. It includes the seven launch packs. Import any additional pack files on that page, since a device page and GitHub Pages use separate browser storage. Save a copy of those files for later editing.
+
+The browser renders the animations and uploads timed display commands, settings and pack identities. The board plays these frames from flash after a power cycle, with or without Wi-Fi. Scripts run only in the browser. Compatible future packs can be saved without another firmware change. The [PFP1 specification](../PROTOCOL.md#animation-packs-bridge-140) describes how the player validates scene markers.
 
 ## Installation
 
@@ -135,11 +141,13 @@ Use Python 3.10+ in an isolated environment and Node.js 22.18 or newer. From the
 python -m venv .bridge-env
 . .bridge-env/bin/activate
 python -m pip install -r bridge/requirements.txt
-python -m unittest discover -s bridge
+python tools/assemble.py
+node packs.test.cjs
 node render.test.cjs
 node glyphs.test.cjs
 node scenes.test.cjs
 python bridge/build.py
+python -m unittest discover -s bridge
 node migrate.test.mjs
 python upgrade/test_preserve.py
 ```

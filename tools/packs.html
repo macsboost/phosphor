@@ -1,0 +1,33 @@
+<dialog id="packDialog" aria-labelledby="packHeading">
+ <div class="packBar"><h2 id="packHeading">Animation packs</h2><button id="closePack" aria-label="Close packs">Close</button></div>
+ <div class="packTabs">
+  <button data-packtab="library">Installed</button><button data-packtab="remote">GitHub</button>
+  <button data-packtab="editor">Create</button><button data-packtab="offline">Offline</button>
+ </div>
+ <p id="packNote" role="status"></p>
+ <div id="library" class="packPage">
+  <div class="packBar"><p id="packCount"></p><button id="localPack" class="accent">Import pack</button></div>
+  <input type="file" accept=".vfdpack,application/json" id="packFile" multiple hidden>
+  <div id="packList"></div>
+ </div>
+ <div id="remote" class="packPage" hidden>
+  <p>Load a catalog or a single pack from GitHub Pages or raw.githubusercontent.com. Review the source before installing. Installed versions stay on this computer.</p>
+  <label>Catalog or pack URL<input type="url" id="packURL" autocomplete="off" spellcheck="false" value="https://macsboost.github.io/phosphor/packs/catalog.json"></label>
+  <div class="packButtons"><button id="checkPacks" class="accent">Check for packs</button><button id="defaultPacks">Use official catalog</button></div>
+  <div id="remoteResults"></div>
+ </div>
+ <div id="editor" class="packPage" hidden>
+  <p>Make an eight-second loop. Use <code>t</code> for seconds and <code>k</code> or <code>height</code> for the slider value from 0 to 5.</p>
+  <div class="packForm"><label>Name<input id="editName" maxlength="48" value="Pulse Train"></label><label>Slider label<input id="editLabel" maxlength="28" value="Wave height"></label></div>
+  <label>Drawing script<textarea id="editSource" rows="7" maxlength="8192" spellcheck="false"></textarea></label>
+  <div class="packButtons"><button id="testPack" class="accent">Preview</button><button id="usePack">Install</button><button id="savePack">Download</button><button id="editReset">Example</button></div>
+  <canvas id="editPreview" width="600" height="85" hidden></canvas>
+  <details><summary>Drawing commands</summary><p>Use pixel(x,y), line(x,y,x2,y2), rect(x,y,width,height), disk(x,y,radius) or text(column,row,"HELLO"). Positions start at zero. Use let to name a value, repeat for loops, and sin, cos, abs, sqrt or wrap for motion. Keep each frame within nine different 5 × 7 tiles. Scripts run in a limited drawing language.</p></details>
+ </div>
+ <div id="offline" class="packPage" hidden>
+  <p>Take the controller and seven original packs to another computer. Save the HTML and open it in desktop Chrome or Edge. Live data, new downloads and firmware updates need internet access.</p>
+  <div class="packButtons"><button class="accent" id="singleFile">Save offline HTML</button><a id="zipLink" href="./Phosphor-4-Offline.zip" download>Offline kit (.zip)</a></div>
+  <p>For added packs, playlist order and settings, export a show as well. Import it under Playlist on the new computer or on the ESP32 controller. Shows include messages and feed locations. They exclude your pairing token and Wi-Fi password.</p>
+  <div class="packButtons"><button id="backupHere">Export show</button><button id="restoreHere">Import show</button></div>
+ </div>
+</dialog>

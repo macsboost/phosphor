@@ -1,0 +1,38 @@
+#packDialog{color:var(--studio-ink);width:min(730px,96vw);max-width:96vw;background:#111f23;border:1px solid #395354;border-radius:16px;padding:18px 22px;max-height:90dvh;overflow:auto;box-shadow:0 20px 100px #0008}
+#packDialog::backdrop{background:#030c0ec9;backdrop-filter:blur(5px)}
+#packDialog h2,#packDialog p{margin:0}
+#packDialog p,.packPage label,#pickedScenes,#playlistPanel #queue label{font-size:14px;line-height:1.5;color:#b9cdcc}
+#packDialog input,#packDialog textarea{width:100%;max-width:none;display:block;margin:4px 0 0;padding:9px 11px}
+#packDialog textarea{resize:vertical;font:14px/1.6 var(--studio-mono);color:#a3f9e0}
+.packForm,.packButtons,.packTabs,.packBar,.showRow,.picked,.packRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.packBar{justify-content:space-between}.packTabs{margin:14px 0 0;border-bottom:1px solid var(--studio-line);padding-bottom:12px;gap:5px}
+#packDialog .packTabs button{padding:7px 12px;color:#b3c5c5;background:transparent;border-color:transparent}
+#packDialog .packTabs [aria-pressed=true]{color:var(--studio-mint);background:#1b3b36;border-color:#2e665b}
+#packDialog .accent,#runQueue{background:var(--studio-mint);color:#081e1b;font-weight:650}
+#packDialog #packNote,#playlistPanel #fileStatus{color:var(--studio-mint);overflow-wrap:anywhere}
+#packDialog #packNote:not(:empty){padding:10px 0 0}
+#packDialog #packNote.problem,#playlistPanel #fileStatus.problem{color:#ffc68b}
+.packPage{display:grid;gap:14px;padding:13px 0 0}
+.packRow{border-top:1px solid var(--studio-line);padding:12px 0;gap:12px;flex-wrap:nowrap}
+.packRow canvas,#editPreview{width:140px;padding:9px 6px;background:#021313;border-radius:7px;flex-shrink:0}
+.packRow .packBody{flex:1;overflow-wrap:anywhere}.packBody small{display:block;font-size:12px;color:#91aaa9}
+.packBody b{font-weight:640}.packRow .packButtons{justify-content:end}
+.packRow .packButtons button,.picked button{padding:6px 10px;font-size:13px}
+.packForm label{flex:1}.packPage #editPreview{width:100%;padding:15px 8px}
+#zipLink{color:var(--studio-mint);padding:7px 10px}
+#pickedScenes{display:grid;gap:4px;max-height:296px;overflow:auto;margin:10px 0}
+.picked{padding:5px 9px;background:#0b171a;border-radius:7px;flex-wrap:nowrap}
+.picked b{flex:1;font-weight:550;color:#e0efec;overflow-wrap:anywhere}.picked span{color:#9cc6bf;font:12px var(--studio-mono)}
+.picked button{padding:4px 9px;font-size:15px}
+.showRow strong{margin-right:auto;font-size:14px;color:#abeedc}.showRow button{font-size:13px;padding:7px 9px}
+#playlistPanel #queue{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:6px}
+#playlistPanel #queue label{overflow-wrap:anywhere}
+#playlistPanel #pickMore{border-top:1px solid var(--studio-line);padding:12px 0 0;margin:10px 0}
+#playlistPanel #pickMore summary{font-size:14px}
+@media(max-width:620px){
+ #packDialog{padding:14px}.packRow{gap:8px;flex-wrap:wrap}.packRow canvas{width:113px}
+ .packRow .packButtons{width:100%;justify-content:end;gap:5px}
+ #packDialog .packTabs{gap:1px}#packDialog .packTabs button{padding:6px;flex:auto;font-size:13px}
+ .packForm{display:grid;grid-template-columns:1fr}#packDialog textarea,#packDialog input{font-size:16px}
+ .picked{gap:5px;padding:5px}.picked button{padding:4px 7px}.showRow strong{width:100%}
+}

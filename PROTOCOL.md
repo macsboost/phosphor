@@ -129,7 +129,7 @@ Bridge 1.3.0 keeps the existing scene IDs and adds Nuclear Orbit (58), Depth Bou
 
 Bridge 1.3.1 adds Shark (61) and Goldfish (62). Both use ordinary scene markers and timed frames. Swim depth is stored in `settings["61"].depth` and `settings["62"].depth`, from 0 to 175 with a default of 100. Update a 1.3.0 bridge before saving a show with either fish.
 
-Other values are reserved. The first frame must initialize the display, including any custom glyphs, so playback can start from an unknown state. Commands after a clock or feed must initialize their own glyphs as well. At EOF the player returns to the first record. The board stores a separate four-byte CRC trailer for validation on cold boot. Do not include this trailer in the upload.
+The first frame must initialize the display, including any custom glyphs, so playback can start from an unknown state. Commands after a clock or feed must initialize their own glyphs as well. At EOF the player returns to the first record. The board stores a separate four-byte CRC trailer for validation on cold boot. Do not include this trailer in the upload.
 
 Bridge 1.3.2 adds nine scenes. Each uses normal PFP1 markers and timed UART frames. The motion control uses `settings["<id>"].depth` from 0 to 175 with a default of 100. A saved Cursor Eyes clip uses the automatic gaze path. During live playback the browser renders the pointer locally and sends the same display packets as other scenes.
 
@@ -141,6 +141,30 @@ Bridge 1.3.2 adds nine scenes. Each uses normal PFP1 markers and timed UART fram
 | 68 | Cursor Eyes | Sensitivity |
 | 69 | Googly Eyes | Spin height |
 | 70–71 | Night Watch, Eye Wall | Gaze range |
+
+### Animation packs (bridge 1.4.0)
+
+Use a show-local ID from **128–255** for each pack. IDs 72–127 remain reserved. The same pack may have different numbers in separate shows. A pack uses a zero-duration marker (65534) followed by ordinary timed UART frames. Only native scene IDs can use clock and feed opcodes.
+
+Add a `packs` object to the PFP1 header. Each key is the decimal marker ID without padding. The example shows the relevant fields for one native scene and a pack, with an illustrative digest.
+
+```json
+{
+  "queue": [61, 128],
+  "packs": {
+    "128": {
+      "id": "macsboost.breakbeat",
+      "version": "1.0.0",
+      "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  },
+  "settings": {"128": {"limit": 6, "tempo": 100}}
+}
+```
+
+The bridge accepts a nonempty ID up to 96 characters, a nonempty version up to 32 characters and a SHA-256 digest of 64 lowercase hexadecimal digits. Each queued pack must have an identity and every pack marker in the frame stream must be queued. Validation takes place before the old show is replaced. The 32 KiB header and 512-byte record limits still apply. Keep the pack files with the editable copy of the show. The ESP32 stores frame commands and pack references and never executes downloaded scene code.
+
+Existing PFP1 shows without packs continue to play. Upgrade older bridges before uploading a show that uses these marker IDs.
 
 ## Wi-Fi firmware updates (bridge 1.3.0)
 
